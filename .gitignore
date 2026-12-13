@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+frontend/dist/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Uploaded files (runtime data)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Tool folders
+.freebuff/
+.kilo/
+
+# Logs and OS files
+*.log
+.DS_Store
