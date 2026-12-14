@@ -10,11 +10,13 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /api/health
-    buildCommand: npm --prefix frontend ci && npm --prefix frontend run build && npm --prefix backend ci
-    startCommand: node backend/index.js
+    # NODE_ENV is intentionally NOT set as a service env var: with
+    # NODE_ENV=production, npm ci skips devDependencies and the Vite build dies.
+    # --include=dev keeps the frontend toolchain, and the start command sets
+    # production mode only for the running server.
+    buildCommand: npm --prefix frontend ci --include=dev && npm --prefix frontend run build && npm --prefix backend ci --include=dev
+    startCommand: NODE_ENV=production node backend/index.js
     envVars:
-      - key: NODE_ENV
-        value: production
       - key: PORT
         value: 10000
       - key: MAX_FILE_SIZE_MB
