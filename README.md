@@ -115,6 +115,11 @@ Notes:
 - `CLIENT_URL` can stay unset on Render: `RENDER_EXTERNAL_URL` is used as the CORS origin.
 - The free plan stops the service after 15 minutes without traffic, and the first request after that is slow.
 
+If a deploy fails while it starts with `Could not connect to MongoDB`:
+
+- `querySrv EBADNAME _mongodb._tcp.cluster.mongodb.net` means the `MONGO_URI` value is a placeholder. Copy the full string from `backend/.env` or from Atlas (**Connect → Drivers**). The host must look like `cluster0.xxxxx.mongodb.net`.
+- `ENOTFOUND` or a timeout means Atlas blocks the address. In Atlas open **Network Access** and add `0.0.0.0/0`.
+
 To check a production build locally:
 
 ```bash

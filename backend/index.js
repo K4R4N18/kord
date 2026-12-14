@@ -146,6 +146,13 @@ async function startServer(port = config.port) {
 if (require.main === module) {
   startServer().catch((err) => {
     console.error('[Startup Error] Could not connect to MongoDB:', err.message);
+    if (/EBADNAME|ENOTFOUND|ESERVFAIL|ETIMEOUT/i.test(err.message || '')) {
+      console.error(
+        '[Startup Error] The MONGO_URI host cannot be looked up. Copy the full value from ' +
+          'MongoDB Atlas (Connect > Drivers) or from backend/.env. Also add the host to ' +
+          'Atlas Network Access (0.0.0.0/0 for Render).'
+      );
+    }
     process.exit(1);
   });
 }
