@@ -29,6 +29,12 @@ const voiceRoutes = require('./routes/voiceRoutes');
 const app = express();
 const server = http.createServer(app);
 
+// Behind a reverse proxy (Render, Railway, nginx) the client IP arrives in
+// X-Forwarded-For, so rate limiting must trust exactly one proxy hop.
+if (config.nodeEnv === 'production') {
+  app.set('trust proxy', 1);
+}
+
 const io = new Server(server, {
   cors: {
     origin: config.clientUrl,
@@ -104,6 +110,25 @@ app.use('/api/files', fileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/calls', callRoutes);
 app.use('/api/voice', voiceRoutes);
+
+// Serve the built React app from the same origin in production, so one service
+// hosts the API and the UI. Unknown non-API paths fall back to index.html for
+// client-side routes such as /app/voice.
+if (config.nodeEnv === 'production') {
+  const path = require('path');
+  const fs = require('fs');
+  const clientDist = path.resolve(__dirname, '..', 'frontend', 'dist');
+  const clientIndex = path.join(clientDist, 'index.html');
+
+  if (fs.existsSync(clientIndex)) {
+    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
+    app.get(/^\/(?!api|uploads|socket\.io).*/, (_req, res) => {
+      res.sendFile(clientIndex);
+    });
+  } else {
+    console.warn('[Startup] frontend/dist not found - run "npm run build" in frontend/');
+  }
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);

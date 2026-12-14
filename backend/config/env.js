@@ -16,7 +16,9 @@ if (nodeEnv === 'production' && !jwtSecret) {
 const config = {
   port: parsePositiveInt(process.env.PORT, 5000),
   nodeEnv,
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  // On a managed host (Render sets RENDER_EXTERNAL_URL) the API and the UI share
+  // one public origin, so that URL is the allowed CORS/socket origin by default.
+  clientUrl: process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
   mongoUri: process.env.MONGO_URI || '',
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

@@ -100,6 +100,31 @@ Open **http://localhost:5173** in your browser and register your first user acco
 
 ---
 
+## Deploy (one service, one URL)
+
+In production the backend also serves the built React app, so the API, Socket.IO and the UI share one origin. `render.yaml` describes this setup for Render.
+
+1. Push the repo to GitHub.
+2. On Render open **Blueprints → New Blueprint Instance**, pick the repo, and approve `render.yaml`.
+3. Set `MONGO_URI` to your MongoDB Atlas connection string when Render asks. `JWT_SECRET` is generated.
+4. Wait for the build. Health check: `https://<your-service>.onrender.com/api/health`.
+
+Notes:
+
+- On the free plan Render resets the filesystem on each deploy and restart, so uploaded files live only until then. For permanent uploads move to a paid instance and add a disk (`mountPath: /var/data`) plus `UPLOAD_DIR=/var/data/uploads`. The commented block in `render.yaml` shows it.
+- `CLIENT_URL` can stay unset on Render: `RENDER_EXTERNAL_URL` is used as the CORS origin.
+- The free plan stops the service after 15 minutes without traffic, and the first request after that is slow.
+
+To check a production build locally:
+
+```bash
+cd frontend && npm run build
+cd ../backend && NODE_ENV=production JWT_SECRET=local_test_secret PORT=5000 node index.js
+# open http://localhost:5000
+```
+
+---
+
 ## Implemented Features & Pages
 
 1. **Authentication & Profile Setup**: Register (`/register`), Login (`/login`), User Profile Setup (`/setup-profile`), User Settings (`/app/settings`), Logout with JWT session revocation.

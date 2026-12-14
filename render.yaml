@@ -1,0 +1,35 @@
+# Render blueprint: one web service runs the Express + Socket.IO API and serves
+# the built React app from the same origin.
+#
+# Use it at https://dashboard.render.com/blueprints -> "New Blueprint Instance",
+# pick this repo, then fill MONGO_URI when Render asks for it.
+services:
+  - type: web
+    name: kord
+    runtime: node
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    buildCommand: npm --prefix frontend ci && npm --prefix frontend run build && npm --prefix backend ci
+    startCommand: node backend/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MAX_FILE_SIZE_MB
+        value: 25
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+
+# Uploaded files live on the service filesystem, which Render resets on every
+# deploy and restart. For permanent files move to a paid instance and add:
+#
+#    disk:
+#      name: kord-uploads
+#      mountPath: /var/data
+#      sizeGB: 1
+#
+# plus the env var  UPLOAD_DIR=/var/data/uploads
