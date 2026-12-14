@@ -76,6 +76,29 @@ export default function AppLayout() {
   const [sidebarFilter, setSidebarFilter] = useState('');
   const [voiceUnheard, setVoiceUnheard] = useState(0);
 
+  // Each route gets its own tab title, so history entries and tabs are readable.
+  useEffect(() => {
+    const sections = [
+      [/^\/app\/dm/, 'Direct messages'],
+      [/^\/app\/groups/, 'Group chats'],
+      [/^\/app\/teams\/[^/]+\/voice/, 'Voice room'],
+      [/^\/app\/teams\/[^/]+\/channels/, 'Channel'],
+      [/^\/app\/teams\/new/, 'Create workspace'],
+      [/^\/app\/teams/, 'Workspace'],
+      [/^\/app\/voice/, 'Voice inbox'],
+      [/^\/app\/notifications/, 'Notifications'],
+      [/^\/app\/settings\/security/, 'Privacy & security'],
+      [/^\/app\/settings/, 'Settings'],
+      [/^\/app\/calls?/, 'Calls'],
+      [/^\/app\/?$/, 'Home'],
+    ];
+    const match = sections.find(([pattern]) => pattern.test(location.pathname));
+    const unread = unreadNotifications > 0 ? `(${unreadNotifications}) ` : '';
+    document.title = match
+      ? `${unread}${match[1]} · Kord`
+      : 'Kord — Unified Team Messaging & Collaboration';
+  }, [location.pathname, unreadNotifications]);
+
   // The badge refreshes when a voice note arrives or is heard, not on every page change.
   const refreshVoiceUnheard = useCallback(() => {
     api
@@ -598,7 +621,7 @@ export default function AppLayout() {
     </div>
   );
 
-  const isCallPage = location.pathname.startsWith('/app/call/');
+  const isCallPage = location.pathname.startsWith('/app/call');
   const isVoicePage = /\/app\/teams\/[^/]+\/voice\//.test(location.pathname);
 
   return (

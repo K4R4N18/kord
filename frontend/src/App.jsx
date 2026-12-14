@@ -115,6 +115,7 @@ export default function App() {
                   <Route path="teams/:teamId/invitations" element={<TeamInvitationsPage />} />
                   <Route path="teams/:teamId/channels/:channelId" element={<TextChannelPage />} />
                   <Route path="teams/:teamId/voice/:channelId" element={<VoiceChannelPage />} />
+                  <Route path="calls" element={<CallInterfacePage />} />
                   <Route path="call/:callId" element={<CallInterfacePage />} />
                   <Route path="notifications" element={<NotificationCenterPage />} />
                   <Route path="voice" element={<VoiceInboxPage />} />

@@ -1,5 +1,7 @@
 const Team = require('../models/Team');
 const Channel = require('../models/Channel');
+const Invitation = require('../models/Invitation');
+const Message = require('../models/Message');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
 const { isValidObjectId } = require('../models/schemaHelpers');
@@ -219,6 +221,39 @@ exports.removeMember = asyncHandler(async (req, res) => {
   const hydrated = await hydrateTeam(team, req.user._id);
   emitToRoom(`team:${team.id}`, 'team:updated', { team: stripPerUserFields(hydrated) });
   res.json({ team: hydrated });
+});
+
+exports.deleteTeam = asyncHandler(async (req, res) => {
+  if (!isValidObjectId(req.params.id)) {
+    return res.status(404).json({ error: 'Workspace not found.' });
+  }
+  const team = await Team.findById(req.params.id);
+  if (!team) return res.status(404).json({ error: 'Workspace not found.' });
+  if (team.ownerId.toString() !== req.user.id) {
+    return res.status(403).json({ error: 'Only the workspace Owner can delete it.' });
+  }
+
+  const channels = await Channel.find({ teamId: team._id }).select('_id');
+  const channelIds = channels.map((channel) => channel._id);
+
+  await Promise.all([
+    Message.deleteMany({ targetType: 'channel', targetId: { $in: channelIds } }),
+    Channel.deleteMany({ teamId: team._id }),
+    Invitation.deleteMany({ teamId: team._id }),
+  ]);
+
+  // Close the rooms for every member before the workspace row is gone.
+  const memberIds = team.members.map((member) => member.userId.toString());
+  memberIds.forEach((uid) => {
+    leaveUserFromRoom(uid, `team:${team.id}`);
+    channelIds.forEach((channelId) => leaveUserFromRoom(uid, `channel:${channelId.toString()}`));
+    if (uid !== req.user.id) {
+      emitToUser(uid, 'team:removed', { teamId: team.id, teamName: team.name });
+    }
+  });
+
+  await Team.deleteOne({ _id: team._id });
+  res.json({ deleted: true, teamId: team.id });
 });
 
 exports.transferOwnership = asyncHandler(async (req, res) => {

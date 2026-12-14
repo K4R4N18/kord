@@ -12,7 +12,7 @@ import {
   UserMinus,
   Hash,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
@@ -50,6 +50,7 @@ function PinnedText({ message, peerKey, userId }) {
 
 export default function RightPanel({ onCloseMobile }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { presenceMap } = useSocket();
   const { addToast, confirm } = useToast();
   const { rightPanelOpen, setRightPanelOpen, rightPanelContext, refreshAll } = useWorkspace();
@@ -121,6 +122,24 @@ export default function RightPanel({ onCloseMobile }) {
       addToast(`${name} removed from group.`, 'info');
       await refreshAll();
       if (onRefresh) onRefresh();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    const ok = await confirm({
+      title: `Leave ${entity.name}`,
+      message: 'You stop receiving messages and notifications from this group.',
+      confirmLabel: 'Leave group',
+      danger: true,
+    });
+    if (!ok || !user) return;
+    try {
+      await api.delete(`/groups/${entity.id}/members/${user.id}`);
+      addToast(`Left ${entity.name}.`, 'info');
+      await refreshAll();
+      navigate('/app/groups');
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -243,6 +262,13 @@ export default function RightPanel({ onCloseMobile }) {
                         <VolumeX className="w-3.5 h-3.5" /> Mute Notifications
                       </>
                     )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLeaveGroup}
+                    className="mt-2 kord-btn-secondary text-xs w-full text-rose-700 dark:text-rose-400"
+                  >
+                    <UserMinus className="w-3.5 h-3.5" /> Leave group
                   </button>
                 </>
               )}

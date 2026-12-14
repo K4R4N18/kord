@@ -31,14 +31,18 @@ export default function TeamWorkspacePage() {
     adminsOnly: false,
   });
   const [editingChannel, setEditingChannel] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     setRightPanelContext(null);
     setActiveTeamId(teamId);
     api
       .get(`/teams/${teamId}`)
-      .then((res) => setTeam(res.team))
-      .catch(() => {});
+      .then((res) => {
+        setTeam(res.team);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
   }, [teamId, setActiveTeamId, setRightPanelContext]);
 
   // The workspace context receives live channel/team updates, so it wins over the local copy.
@@ -87,6 +91,26 @@ export default function TeamWorkspacePage() {
     }
   };
 
+  const handleDeleteTeam = async () => {
+    const ok = await confirm({
+      title: `Delete ${currentTeam.name}`,
+      message:
+        'Every channel, message and invitation in this workspace is removed. This cannot be undone.',
+      confirmLabel: 'Delete workspace',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/teams/${teamId}`);
+      addToast('Workspace deleted.', 'info');
+      setActiveTeamId(null);
+      await refreshAll();
+      navigate('/app');
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
   const handleDeleteChannel = async (ch) => {
     const ok = await confirm({
       title: `Delete #${ch.name}`,
@@ -113,7 +137,9 @@ export default function TeamWorkspacePage() {
     return (
       <div className="p-8 space-y-3">
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          This workspace is not available to you.
+          {loadFailed
+            ? 'Could not load this workspace. Check your connection and reload.'
+            : 'This workspace is not available to you.'}
         </p>
         <Link to="/app" className="kord-btn-secondary text-xs">
           Back to dashboard
@@ -148,12 +174,22 @@ export default function TeamWorkspacePage() {
           <Link to={`/app/teams/${teamId}/invitations`} className="kord-btn-primary text-xs">
             <UserPlus className="w-4 h-4" /> Invitations &amp; Links
           </Link>
+          {currentTeam.myRole === 'Owner' && (
+            <button
+              type="button"
+              onClick={handleDeleteTeam}
+              className="kord-btn-secondary text-xs text-rose-700 dark:text-rose-400"
+              title="Delete workspace"
+            >
+              <Trash2 className="w-4 h-4" /> Delete workspace
+            </button>
+          )}
         </div>
       </div>
 
       {/* Channels List */}
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 kord-panel p-5 space-y-4">
+        <div className="lg:col-span-2 kord-panel p-5 space-y-4 min-w-0">
           <h2 className="text-sm font-semibold">Workspace Channels</h2>
           <div className="space-y-2.5">
             {(currentTeam.channels || []).map((ch) => {
@@ -228,7 +264,7 @@ export default function TeamWorkspacePage() {
         </div>
 
         {/* Create / Edit Channel Form */}
-        <div className="kord-panel p-5 space-y-4 h-fit">
+        <div className="kord-panel p-5 space-y-4 h-fit min-w-0">
           {!canManage ? (
             <div className="text-xs text-slate-500 dark:text-slate-400 space-y-2">
               <Shield className="w-6 h-6 text-slate-500" />

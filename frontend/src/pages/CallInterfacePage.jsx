@@ -117,6 +117,7 @@ export default function CallInterfacePage() {
   } = useSocket();
 
   const [callHistory, setCallHistory] = useState([]);
+  const [historyError, setHistoryError] = useState(false);
   const [devicesOpen, setDevicesOpen] = useState(false);
 
   usePushToTalk({
@@ -131,14 +132,18 @@ export default function CallInterfacePage() {
     refreshDevices();
     api
       .get('/calls')
-      .then((res) => setCallHistory(res.calls || []))
-      .catch(() => {});
+      .then((res) => {
+        setCallHistory(res.calls || []);
+        setHistoryError(false);
+      })
+      .catch(() => setHistoryError(true));
   }, [setRightPanelContext, refreshDevices, activeCall]);
 
   const remoteEntries = Object.entries(remoteStreams);
 
   // If no live call matches (e.g. /app/call/history), render Call Launcher & History
-  if (!activeCall || callId === 'history') {
+  // `/app/calls` and the old `/app/call/history` both show the launcher and history.
+  if (!activeCall || !callId || callId === 'history') {
     return (
       <div className="h-full overflow-y-auto p-5 sm:p-8 space-y-6">
         <div>
@@ -148,6 +153,11 @@ export default function CallInterfacePage() {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Launch a peer-to-peer WebRTC audio, video, or screen-share session with any teammate or group.
           </p>
+          {historyError && (
+            <p className="mt-2 text-xs text-rose-700 dark:text-rose-400">
+              Could not load call history. Reload the page to try again.
+            </p>
+          )}
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">

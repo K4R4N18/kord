@@ -24,8 +24,8 @@ export default function CreateGroupPage() {
     api
       .get('/users')
       .then((res) => setUsers((res.users || []).filter((u) => u.id !== user?.id)))
-      .catch(() => {});
-  }, [user?.id, setRightPanelContext]);
+      .catch(() => addToast('Could not load the people list. Reload to try again.', 'error'));
+  }, [user?.id, setRightPanelContext, addToast]);
 
   const toggleUser = (id) => {
     setSelectedIds((prev) =>

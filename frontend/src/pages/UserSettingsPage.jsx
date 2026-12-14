@@ -165,7 +165,7 @@ export default function UserSettingsPage() {
               className="kord-btn-secondary text-xs"
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              Theme: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+              {theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             </button>
           </div>
 

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
@@ -6,6 +6,41 @@ const ToastContext = createContext(null);
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [confirmState, setConfirmState] = useState(null);
+  const dialogRef = useRef(null);
+  const confirmButtonRef = useRef(null);
+
+  // The dialog behaves like a modal: focus moves in, Tab stays inside, Escape cancels.
+  useEffect(() => {
+    if (!confirmState) return undefined;
+    const previouslyFocused = document.activeElement;
+    confirmButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        confirmState.onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const buttons = dialogRef.current?.querySelectorAll('button');
+      if (!buttons || buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+    };
+  }, [confirmState]);
 
   const addToast = useCallback((message, type = 'info', duration = 4000) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -47,7 +82,12 @@ export function ToastProvider({ children }) {
       {children}
 
       {/* Toast stack */}
-      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div
+        role="status"
+        aria-live={toasts.some((toast) => toast.type === 'error') ? 'assertive' : 'polite'}
+        aria-atomic="false"
+        className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      >
         {toasts.map((toast) => {
           const Icon =
             toast.type === 'success'
@@ -91,11 +131,24 @@ export function ToastProvider({ children }) {
       {/* Confirmation dialog */}
       {confirmState && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/80 p-4 ">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-slate-50 p-6 shadow-lg dark:border-white/[0.08] dark:bg-slate-900">
-            <h3 className="font-display text-xl leading-tight tracking-[-0.01em] text-slate-900 dark:text-slate-100">
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kord-confirm-title"
+            aria-describedby="kord-confirm-message"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-slate-50 p-6 shadow-lg dark:border-white/[0.08] dark:bg-slate-900"
+          >
+            <h3
+              id="kord-confirm-title"
+              className="font-display text-xl leading-tight tracking-[-0.01em] text-slate-900 dark:text-slate-100"
+            >
               {confirmState.title}
             </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p
+              id="kord-confirm-message"
+              className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+            >
               {confirmState.message}
             </p>
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -107,6 +160,7 @@ export function ToastProvider({ children }) {
                 Cancel
               </button>
               <button
+                ref={confirmButtonRef}
                 type="button"
                 onClick={confirmState.onConfirm}
                 className={

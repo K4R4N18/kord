@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kord — Unified Team Messaging & Collaboration</title>
+    <script>
+      // Apply the saved theme before the first paint, so light mode never flashes dark.
+      try {
+        if (localStorage.getItem('kord_theme') === 'light') {
+          document.documentElement.classList.remove('dark');
+        }
+      } catch (error) {
+        // storage can be blocked; the dark default stays
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

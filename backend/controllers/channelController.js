@@ -54,6 +54,12 @@ exports.createChannel = asyncHandler(async (req, res) => {
 
   if (!rawName) return res.status(400).json({ error: 'Channel name is required.' });
 
+  // Names must stay unique per workspace, or the channel list shows identical rows.
+  const duplicate = await Channel.findOne({ teamId: team._id, name: rawName }).select('_id');
+  if (duplicate) {
+    return res.status(409).json({ error: `#${rawName} already exists in this workspace.` });
+  }
+
   const channel = await Channel.create({
     teamId: team._id,
     name: rawName,
@@ -81,10 +87,22 @@ exports.updateChannel = asyncHandler(async (req, res) => {
   }
 
   if (req.body.name) {
-    channel.name = sanitizeString(req.body.name, 40)
+    const nextName = sanitizeString(req.body.name, 40)
       .toLowerCase()
       .replace(/[^a-z0-9-_ ]/g, '')
       .replace(/\s+/g, '-');
+    if (!nextName) return res.status(400).json({ error: 'Channel name is required.' });
+    if (nextName !== channel.name) {
+      const duplicate = await Channel.findOne({
+        teamId: channel.teamId,
+        name: nextName,
+        _id: { $ne: channel._id },
+      }).select('_id');
+      if (duplicate) {
+        return res.status(409).json({ error: `#${nextName} already exists in this workspace.` });
+      }
+    }
+    channel.name = nextName;
   }
   if (req.body.description !== undefined) {
     channel.description = sanitizeString(req.body.description, 240);

@@ -37,14 +37,16 @@ export default function PersonalConversationsPage() {
             setDirectoryUsers((res.users || []).filter((u) => u.id !== user?.id));
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) addToast('Could not load people. Check your connection.', 'error');
+        });
     }, 300);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [userSearch, user?.id]);
+  }, [userSearch, user?.id, addToast]);
 
   // The peer can turn encryption on or off: take their update without a reload.
   useEffect(() => {

@@ -91,7 +91,7 @@ export default function VoiceNote({ attachment }) {
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
 
   return (
-    <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700/80 dark:bg-slate-900/90">
+    <div className="w-full min-w-[220px] max-w-sm rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700/80 dark:bg-slate-900/90">
       <audio
         ref={audioRef}
         src={url}
@@ -149,10 +149,10 @@ export default function VoiceNote({ attachment }) {
           </div>
 
           <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="font-mono">
+            <span className="font-mono whitespace-nowrap">
               {formatDuration(current)} / {formatDuration(duration)}
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               {listened && (
                 <span className="inline-flex items-center gap-0.5 text-emerald-800 dark:text-emerald-400">
                   <Check className="h-3 w-3" /> Heard

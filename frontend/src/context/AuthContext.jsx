@@ -1,22 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken } from '../utils/api';
+import { useTheme } from './ThemeContext';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [theme, setTheme] = useState(() => localStorage.getItem('kord_theme') || 'dark');
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('kord_theme', theme);
-  }, [theme]);
+  // The theme itself lives in ThemeContext; auth only syncs it with the profile.
+  const { theme, setTheme, toggleTheme: toggleLocalTheme } = useTheme();
 
   const refreshMe = useCallback(async () => {
     const token = getToken();
@@ -72,7 +64,7 @@ export function AuthProvider({ children }) {
 
   const toggleTheme = useCallback(async () => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
+    toggleLocalTheme();
     if (user) {
       try {
         await updateProfile({ theme: next });
@@ -80,7 +72,7 @@ export function AuthProvider({ children }) {
         // local toggle already applied
       }
     }
-  }, [theme, user, updateProfile]);
+  }, [theme, user, updateProfile, toggleLocalTheme]);
 
   const logout = useCallback(async () => {
     try {

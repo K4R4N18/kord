@@ -26,14 +26,18 @@ export default function DashboardPage() {
   const { unreadNotifications, presenceMap } = useSocket();
   const navigate = useNavigate();
   const [myInvites, setMyInvites] = useState([]);
+  const [invitesError, setInvitesError] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
 
   useEffect(() => {
     setRightPanelContext(null);
     api
       .get('/invitations/me')
-      .then((res) => setMyInvites(res.invitations || []))
-      .catch(() => {});
+      .then((res) => {
+        setMyInvites(res.invitations || []);
+        setInvitesError(false);
+      })
+      .catch(() => setInvitesError(true));
   }, [setRightPanelContext]);
 
   const unreadDms = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
@@ -127,6 +131,12 @@ export default function DashboardPage() {
         </Link>
       </div>
 
+      {invitesError && (
+        <div className="kord-panel p-4 text-xs text-rose-700 dark:text-rose-400">
+          Could not load your workspace invitations. Reload the page to try again.
+        </div>
+      )}
+
       {/* Pending Team Invitations for User */}
       {myInvites.length > 0 && (
         <div className="kord-panel p-5 space-y-3 border-brand-500/30">
@@ -164,7 +174,7 @@ export default function DashboardPage() {
 
       {/* Recent Conversations & Workspaces Grid */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="kord-panel p-5 space-y-3">
+        <div className="kord-panel p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Recent Direct Conversations</h2>
             <Link to="/app/dm" className="text-xs text-brand-600 dark:text-brand-400 hover:underline">
@@ -209,7 +219,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="kord-panel p-5 space-y-4">
+        <div className="kord-panel p-5 space-y-4 min-w-0">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Your Team Workspaces</h2>
             <Link to="/app/teams/new" className="text-xs text-brand-600 dark:text-brand-400 hover:underline">
@@ -300,7 +310,7 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
-        <Link to="/app/call/history" className="kord-btn-secondary text-xs">
+        <Link to="/app/calls" className="kord-btn-secondary text-xs">
           Open Call Center &amp; History
         </Link>
       </div>

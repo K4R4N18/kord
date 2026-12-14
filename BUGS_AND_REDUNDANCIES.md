@@ -3,6 +3,10 @@
 Generated: 2026-12-12  
 Baseline checks at audit time: `node --check` on all `backend/**/*.js` files passed; `vite build` in `frontend/` passed.
 
+Live audit 2026-12-14: the deployed app (`https://kord-o2vl.onrender.com`) was signed into with a real account and walked through at 1440x900 and 390x844. 20 pages and flows were opened, messages were sent and deleted, a channel was created and deleted, a voice room was joined, and the theme was switched. Part 3 below lists the new open items (UI-01 to UI-04, FN-01 to FN-05, A11Y-01 to A11Y-02, RED-01 to RED-03, ENV-01 to ENV-02). Nothing in Part 1 or Part 2 regressed.
+
+Fix session 2026-12-14 (same day): UI-01, UI-02, UI-03, UI-04, FN-01, FN-02, FN-03, FN-04, FN-05, A11Y-01, A11Y-02, RED-01 and RED-02 are fixed and checked on a local server at 390x844 and 1440x900. `npm --prefix frontend run build` passed, `node --check` on the backend passed, and these API results were seen: duplicate channel create and rename returned 409, a new channel returned 201, `DELETE /api/teams/:id` returned 200 and the workspace was then gone. RED-03, ENV-01 and ENV-02 stay open.
+
 Fix session 2026-12-13: the Part 1 A security block is closed (SEC-01 to SEC-09), plus RT-02, RT-10, BE-01, BE-02, BE-05 (notifications), BE-06, RED-BE-01, RED-BE-05, RED-FE-01, RED-DEAD-02. Verified with a 42-check API run against a live server (42 passed, 0 failed) and `vite build` (exit 0). Test users, messages and uploaded files were removed afterwards.
 
 Fix session 2026-12-13 (part 2): every remaining Part 1 item is closed. 20 live socket and API checks passed, `node --check` on the changed backend files passed, and `npm run build` exited 0. No test users, calls or uploaded files were left behind. Items marked "build only" were not looked at in a browser.
@@ -300,3 +304,101 @@ Use the checkboxes below to track fixes across sessions. Items are grouped by do
 - [x] **RED-DEAD-05:** Unconsumed context fields: `setUser` (`AuthContext.jsx:99`), `loadingWorkspace`/`setConversations`/`setGroups`/`setTeams` (`WorkspaceContext.jsx:16,160-167`), `fetchNotifications`/`activeVoiceChannel.muted` (`SocketContext.jsx:27,703`). _(Fixed — unused fields removed from the context values.)_
 - [x] **RED-DEAD-06:** Unused CSS/Tailwind tokens: `.kord-divider` (`frontend/src/index.css:75-77`) and `shadow-glass` (`frontend/tailwind.config.js:51-53`). _(Fixed — `.kord-divider` and `shadow-glass` removed.)_
 - [x] **RED-DEAD-07:** Unwired backend endpoints/events: `POST /api/calls` & `GET /api/calls/:id` (`backend/routes/callRoutes.js:7-8`), `message:send`, `call:created`, `user:updated`, `team:removed`, `invitation:received`. _(Fixed — `POST /api/calls`, `GET /api/calls/:id` and the `call:created` emit removed; the other events now have listeners.)_
+
+---
+
+## Part 3: Open issues (production audit 2026-12-14)
+
+Every item below was seen in the deployed build or in the code that serves it. None is fixed yet.
+
+### A. UI and responsive layout
+
+- [x] **UI-01 (P2): Cards overflow the viewport on a phone and clip their content** _(Fixed — `min-w-0` on the dashboard and team panels; at 390x844 no element passes the right edge any more.)_
+  - **Where:** `frontend/src/pages/DashboardPage.jsx:166` (`grid lg:grid-cols-2 gap-6`), `frontend/src/pages/TeamWorkspacePage.jsx` (channel list panel, `lg:col-span-2 kord-panel p-5`)
+  - **Seen at:** 390x844 viewport. The dashboard panels measure **454 px wide**, the team "Create Channel" panel **504 px wide**. `document.documentElement.scrollWidth` stays at 390, so the extra width is cut off, not scrollable. "View all", the DM time stamp and the #announcements description ("Workspace announcements (Owner & Admins onl…") are clipped at the right edge.
+  - **Cause:** grid items default to `min-width: auto`. A long row (avatar + name + preview + time) sets a wide min-content width, and the panel grows past its column. `flex-1 min-w-0` exists on the inner text, but not on the grid child or the panel.
+  - **Fix direction:** add `min-w-0` to the grid children (`kord-panel`, `lg:col-span-2`) and to the panel's content wrapper, or set `grid-cols-1` explicitly with `minmax(0,1fr)`.
+
+- [x] **UI-02 (P2): The voice note player collapses to 130 px on a phone** _(Fixed — the card is `min-w-[220px]` and the time row is `whitespace-nowrap`; measured 220 px with the time on one line.)_
+  - **Where:** `frontend/src/components/chat/VoiceNote.jsx:94` (`w-full max-w-sm`), `:111` (`flex items-center gap-2.5`), `:151` (`justify-between` time row)
+  - **Seen at:** 390x844, DM thread. The player is **130 px** wide inside a **358 px** message row. The play button takes 36 px, the waveform is about 10 px, and `00:00 / 00:06` wraps onto three lines. The speed chip and the download button sit outside the card.
+  - **Cause:** the card is `w-full` inside a flex column that is itself sized by content, so it shrinks to its intrinsic minimum instead of the available width.
+  - **Fix direction:** give the player a minimum width (`min-w-[240px]` or `basis-full` on the wrapper) and keep the time row on one line (`whitespace-nowrap`).
+
+- [x] **UI-03 (P3): Light mode flashes dark on every load** _(Fixed — inline script in `index.html` sets the class before the first paint; a reload with `kord_theme=light` shows `<html>` without the dark class.)_
+  - **Where:** `frontend/index.html:2` (`<html lang="en" class="dark">`), `frontend/src/context/AuthContext.jsx:9,18`
+  - **Issue:** the served HTML hardcodes the `dark` class and the stored theme (`kord_theme`) is applied only after React mounts, so a user who chose light mode sees a dark page for one or more frames. Confirmed: `localStorage.kord_theme = "light"` while the shipped HTML carries `class="dark"`.
+  - **Fix direction:** put a small inline script in `index.html` that sets the class from `localStorage` before the first paint.
+
+- [x] **UI-04 (P3): Two different wordings for the theme control** _(Fixed — both controls now name the target: "Switch to light mode" / "Switch to dark mode".)_
+  - **Where:** `frontend/src/pages/UserSettingsPage.jsx` ("Theme: Light Mode" = current value), `frontend/src/components/layout/AppLayout.jsx` (sidebar "Switch to dark mode" = next value)
+  - **Issue:** one label names the current theme, the other names the target. Both were checked: each control toggles correctly, but the wording differs.
+  - **Fix direction:** use one phrasing in both places, for example "Light mode" / "Dark mode" with a switch.
+
+### B. Missing functions
+
+- [x] **FN-01 (P1): A team workspace can never be deleted** _(Fixed — `DELETE /api/teams/:id` for the Owner deletes channels, channel messages and invitations, closes the rooms and emits `team:removed`; a "Delete workspace" button sits in the workspace header. Live: 200, then the workspace returned 403.)_
+  - **Where:** `backend/routes/teamRoutes.js` (no `DELETE /:id`), `backend/controllers/teamController.js` (no delete handler), no delete button in `TeamWorkspacePage.jsx` or `TeamMembersPage.jsx`
+  - **Issue:** an Owner can create a workspace but cannot remove it, and there is no API to do it either. A test workspace created during this audit (`ZZ Check Workspace`) stays in the account for this reason.
+  - **Fix direction:** add `DELETE /api/teams/:id` (Owner only) that removes the team, its channels, invitations and channel messages, then a danger-zone action in team settings.
+
+- [x] **FN-02 (P1): A group chat cannot be left or deleted** _(Fixed — the backend already allowed a self leave; a "Leave group" button now calls it from the group info panel. The guard still returns 403 for a member who tries to remove someone else.)_
+  - **Where:** `backend/routes/groupRoutes.js` (only `DELETE /:id/members/:userId`), `GroupConversationsPage.jsx`
+  - **Issue:** a member can only be removed by an admin. There is no "leave group" for yourself and no delete for the creator, so old groups accumulate in every sidebar.
+  - **Fix direction:** allow `DELETE /api/groups/:id/members/<own id>` for any member (with owner hand-over or group deletion when the last admin leaves).
+
+- [x] **FN-03 (P2): Duplicate channel names are accepted** _(Fixed — create and rename return 409 when the name exists in the team. Live: `#general` 409, `#announcements` rename 409, new name 201.)_
+  - **Where:** `backend/controllers/channelController.js:59` (`name: rawName`, no uniqueness check)
+  - **Seen:** created a second channel named `general` in the same workspace through the UI. The request returned 201 and the list then showed two identical `#general` rows (the new one had no description and fell back to "Text channel"). Both were removed afterwards.
+  - **Fix direction:** reject a name that already exists in the team (case and `#` insensitive) with 409, and show the error in the form.
+
+- [x] **FN-04 (P3): `/app/call/history` is a special case inside a dynamic route** _(Fixed — a real `/app/calls` route shows the launcher and the dashboard link uses it; the old path still works.)_
+  - **Where:** `frontend/src/pages/DashboardPage.jsx:303` (`to="/app/call/history"`), `frontend/src/App.jsx` (`call/:callId`), `frontend/src/pages/CallInterfacePage.jsx:140-141` (`callId === 'history'` renders the launcher)
+  - **Issue:** the call center is reached through the `callId` of a real call, so `/app/call/anything` also renders the launcher, and a future call id of `history` would be ambiguous.
+  - **Fix direction:** add a real `call` index route (for example `/app/calls`) and keep `call/:callId` for live calls only.
+
+- [x] **FN-05 (P2): Failed loads are swallowed, so pages show an empty state instead of an error** _(Fixed — invites, workspace, call history, people search and the create-group list now report a failure; only the voice badge stays silent.)_
+  - **Where:** `frontend/src/pages/DashboardPage.jsx:36` (invitations), `TeamWorkspacePage.jsx:41` (team), `CallInterfacePage.jsx:135` (call history), `PersonalConversationsPage.jsx:40` (people search), `CreateGroupPage.jsx:27` (user list), `AppLayout.jsx:89` (voice unseen badge) — all `.catch(() => {})`
+  - **Issue:** a 401, a 500 or an offline moment looks identical to "no data". Only the invalid-team path shows a message (`TeamWorkspacePage` renders "This workspace is not available to you." from the context, in the case checked). A failed `/calls` or `/invitations/me` shows "0" or an empty list with no hint.
+  - **Fix direction:** keep a `loadError` per fetch and render a retry line when it is set.
+
+### C. Accessibility
+
+- [x] **A11Y-01 (P2): The confirm dialog is a plain div** _(Fixed — `role="dialog"`, `aria-modal`, `aria-labelledby`/`aria-describedby`, focus moves to the confirm button, Tab is trapped, Escape cancels and focus returns. Checked live.)_
+  - **Where:** `frontend/src/context/ToastContext.jsx` ("Confirmation dialog" block)
+  - **Issue:** no `role="dialog"`, no `aria-modal`, no `aria-labelledby`, no focus move, no Escape key and no focus trap. The delete-message dialog (checked live) leaves focus on the page behind it, and keyboard users cannot cancel with Escape.
+  - **Fix direction:** use `role="dialog" aria-modal="true"`, focus the confirm button on open, trap Tab, close on Escape, restore focus on close.
+
+- [x] **A11Y-02 (P3): Toasts are not announced to screen readers** _(Fixed — the stack is `role="status"` with `aria-live` polite, or assertive when an error toast is present.)_
+  - **Where:** `frontend/src/context/ToastContext.jsx` (toast stack)
+  - **Issue:** the stack has no `role="status"` or `aria-live`, so login errors ("Invalid credentials.", checked live) and success messages are silent for assistive tech.
+  - **Fix direction:** add `role="status" aria-live="polite"` to the stack and `aria-live="assertive"` for errors.
+
+### D. Redundancies and structure
+
+- [x] **RED-01 (P3): Theme state lives in `AuthContext`** _(Fixed — new `ThemeContext` provider in `main.jsx`; auth only syncs the profile theme.)_
+  - **Where:** `frontend/src/context/AuthContext.jsx:9,18`
+  - **Issue:** `theme`/`setTheme` and the `kord_theme` storage key have nothing to do with authentication, yet every consumer of `useAuth()` re-renders on a theme change.
+  - **Fix direction:** move it to `ThemeContext` (`frontend/src/context/ThemeContext.jsx`) and read it before first paint (see UI-03).
+
+- [x] **RED-02 (P3): One document title for the whole app** _(Fixed — `AppLayout` sets a title per route, with the unread count in front, e.g. "Calls · Kord".)_
+  - **Where:** `frontend/index.html:6`
+  - **Issue:** every route shows "Kord — Unified Team Messaging & Collaboration". Unread counts and the open chat are not reflected in the tab title, and browser history entries are indistinguishable.
+  - **Fix direction:** set `document.title` per route (chat name + unread count).
+
+- [ ] **RED-03 (P3): The voice inbox silently truncates**
+  - **Where:** `backend/controllers/voiceController.js:22-29,55-58`
+  - **Issue:** the query reads `limit * 3` messages and stops filling at `limit` (50 max), so with many voice notes the oldest are dropped without a hint, and the counts at the top then describe the page, not the inbox.
+  - **Fix direction:** paginate with a cursor and show "50 of N".
+
+### E. Deployment environment
+
+- [ ] **ENV-01 (P2): Uploads and voice notes are lost on every restart**
+  - **Where:** `render.yaml` (free plan, no disk), `README.md` deploy notes
+  - **Issue:** the free instance has no persistent disk, so a deploy or a restart removes `backend/uploads`. A voice note or file already posted then fails to play or download, which looks like a broken player. Not reproduced in this audit because the service had not restarted since the note was sent.
+  - **Fix direction:** move to a paid instance with the disk block from `render.yaml`, or store media in object storage.
+
+- [ ] **ENV-02 (P2): A cold free instance looks broken for up to a minute**
+  - **Where:** Render free plan
+  - **Issue:** after 15 minutes without traffic the first request waits for the instance to start, and the client shows no waiting state or retry. The page is blank (the HTML itself is served only after the instance wakes).
+  - **Fix direction:** keep the instance warm with a scheduled request, or host the built frontend on a static site and point the API at the service.
