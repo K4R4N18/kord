@@ -2,6 +2,10 @@
 
 Kord combines **1:1 personal messaging**, **group conversations**, **team workspaces with role-based channels**, **collaborator invitation links**, **file sharing**, and **WebRTC audio/video calling** into a modern, dark-first SaaS web application backed by **MongoDB + Mongoose**, **Express**, **Socket.IO**, and **React**.
 
+**Links:** [Live app](https://kord-o2vl.onrender.com) · [Source on GitHub](https://github.com/K4R4N18/kord) · [Render blueprint](https://dashboard.render.com/blueprints/exs-dcfocvnb9ufs73ce2aeg) · [Deploy guide](#deploy-one-service-one-url) · [MongoDB setup](#mongodb-setup--configuration)
+
+The free instance sleeps without traffic, so the first page load can take up to a minute.
+
 ---
 
 ## Project Structure
