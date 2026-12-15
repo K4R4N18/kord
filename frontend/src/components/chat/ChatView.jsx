@@ -63,8 +63,8 @@ export default function ChatView({
   const [searchQuery, setSearchQuery] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const [reactionTargetId, setReactionTargetId] = useState(null);
+  const [emojiAnchor, setEmojiAnchor] = useState(null);
+  const [reactionPicker, setReactionPicker] = useState(null);
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -112,8 +112,8 @@ export default function ChatView({
     setDraft('');
     setPendingAttachments([]);
     setRecorderOpen(false);
-    setEmojiOpen(false);
-    setReactionTargetId(null);
+    setEmojiAnchor(null);
+    setReactionPicker(null);
     setDecryptedMap({});
   }, [fetchMessages]);
 
@@ -317,7 +317,7 @@ export default function ChatView({
       setDraft('');
       setPendingAttachments([]);
       setReplyTo(null);
-      setEmojiOpen(false);
+      setEmojiAnchor(null);
       socket?.emit('typing:stop', { targetType, targetId });
     } catch (err) {
       addToast(err.message || 'Failed to send message', 'error');
@@ -328,7 +328,7 @@ export default function ChatView({
     try {
       const res = await api.post(`/messages/${msgId}/reactions`, { emoji });
       setMessages((prev) => prev.map((m) => (m.id === msgId ? res.message : m)));
-      setReactionTargetId(null);
+      setReactionPicker(null);
     } catch (err) {
       addToast(err.message, 'error');
     }
@@ -691,17 +691,22 @@ export default function ChatView({
                     <div className="relative">
                       <button
                         type="button"
-                        onClick={() =>
-                          setReactionTargetId(reactionTargetId === msg.id ? null : msg.id)
+                        onClick={(e) =>
+                          setReactionPicker(
+                            reactionPicker?.msgId === msg.id
+                              ? null
+                              : { msgId: msg.id, anchor: e.currentTarget }
+                          )
                         }
                         className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300"
                         title="Add reaction"
                       >
                         <Smile className="w-3.5 h-3.5" />
                       </button>
-                      {reactionTargetId === msg.id && (
+                      {reactionPicker?.msgId === msg.id && (
                         <EmojiPicker
-                          className="absolute right-0 bottom-8"
+                          anchorEl={reactionPicker.anchor}
+                          onClose={() => setReactionPicker(null)}
                           onSelect={(emoji) => handleReaction(msg.id, emoji)}
                         />
                       )}
@@ -894,18 +899,21 @@ export default function ChatView({
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setEmojiOpen((o) => !o)}
+                  onClick={(e) =>
+                    setEmojiAnchor(emojiAnchor ? null : e.currentTarget)
+                  }
                   className="p-1.5 rounded-md text-slate-500 hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition"
                   title="Insert emoji"
                 >
                   <Smile className="w-4 h-4" />
                 </button>
-                {emojiOpen && (
+                {emojiAnchor && (
                   <EmojiPicker
-                    className="absolute right-0 bottom-11"
+                    anchorEl={emojiAnchor}
+                    onClose={() => setEmojiAnchor(null)}
                     onSelect={(emoji) => {
                       setDraft((d) => `${d}${emoji}`);
-                      setEmojiOpen(false);
+                      setEmojiAnchor(null);
                     }}
                   />
                 )}
