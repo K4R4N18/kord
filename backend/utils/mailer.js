@@ -41,6 +41,7 @@ async function sendPasswordResetEmail({ to, name, resetUrl, ttlMinutes }) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ from: config.mailFrom, to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');

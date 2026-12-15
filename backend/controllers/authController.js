@@ -134,6 +134,9 @@ exports.changePassword = asyncHandler(async (req, res) => {
   // Bump the token version so every older session must log in again, then issue a fresh one.
   req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
   req.user.revokedSessions = [];
+  // A pending reset link must not work after a password change.
+  req.user.passwordResetHash = '';
+  req.user.passwordResetExpires = null;
   await req.user.save();
 
   const token = signToken(req.user, generateId('sess'));
@@ -188,25 +191,36 @@ exports.forgotPassword = asyncHandler(async (req, res) => {
 exports.resetPassword = asyncHandler(async (req, res) => {
   const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
   const newPassword = req.body.newPassword || '';
-  if (!token || !isStrongPassword(newPassword)) {
+  const invalidLink = 'This reset link is invalid or has expired. Request a new one.';
+  if (!token) {
+    return res.status(400).json({ error: invalidLink });
+  }
+  if (!isStrongPassword(newPassword)) {
     return res.status(400).json({ error: 'Enter a new password with 6 or more characters.' });
   }
 
-  const user = await User.findOne({
-    passwordResetHash: hashResetToken(token),
-    passwordResetExpires: { $gt: new Date() },
-  });
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  // One atomic update: two requests with the same link cannot both succeed.
+  const user = await User.findOneAndUpdate(
+    {
+      passwordResetHash: hashResetToken(token),
+      passwordResetExpires: { $gt: new Date() },
+    },
+    {
+      $set: {
+        passwordHash,
+        passwordResetHash: '',
+        passwordResetExpires: null,
+        revokedSessions: [],
+      },
+      // Every old session must sign in again with the new password.
+      $inc: { tokenVersion: 1 },
+    },
+    { new: true }
+  );
   if (!user) {
-    return res.status(400).json({ error: 'This reset link is invalid or has expired. Request a new one.' });
+    return res.status(400).json({ error: invalidLink });
   }
-
-  user.passwordHash = await bcrypt.hash(newPassword, 10);
-  user.passwordResetHash = '';
-  user.passwordResetExpires = null;
-  // Every old session must sign in again with the new password.
-  user.tokenVersion = (user.tokenVersion || 0) + 1;
-  user.revokedSessions = [];
-  await user.save();
 
   res.json({ message: 'Password updated. You can sign in with the new password.' });
 });

@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { api } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import KordMark from '../components/common/KordMark';
+import AuthBrand from '../components/common/AuthBrand';
 
 export default function ResetPasswordPage() {
+  const { logout } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -24,6 +26,8 @@ export default function ResetPasswordPage() {
     setSubmitting(true);
     try {
       await api.post('/auth/reset-password', { token, newPassword });
+      // The reset revokes old sessions, so drop any local session too.
+      await logout();
       addToast('Password updated. Sign in with your new password.', 'success');
       navigate('/login', { replace: true });
     } catch (err) {
@@ -36,15 +40,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-white/[0.08] dark:bg-slate-900 sm:p-8">
-        <div className="mb-7 flex items-center gap-2.5">
-          <KordMark size="lg" />
-          <div>
-            <p className="text-[15px] font-semibold tracking-[-0.01em]">Kord</p>
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
-              Unified collaboration
-            </p>
-          </div>
-        </div>
+        <AuthBrand />
 
         <h1 className="font-display text-[2rem] leading-none tracking-[-0.02em]">Choose a new password</h1>
 

@@ -17,6 +17,14 @@ const authLimiter = rateLimit({
   message: { error: 'Too many authentication attempts. Try again in a few minutes.' },
 });
 
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Try again in a few minutes.' },
+});
+
 const uploadLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 80,
@@ -28,5 +36,6 @@ const uploadLimiter = rateLimit({
 module.exports = {
   apiLimiter,
   authLimiter,
+  forgotPasswordLimiter,
   uploadLimiter,
 };

@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, MessageSquare, Users, Video, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import KordMark from '../components/common/KordMark';
+import AuthBrand from '../components/common/AuthBrand';
 
 const FEATURES = [
   {
@@ -54,15 +54,7 @@ export default function LoginPage() {
       <div className="grid w-full max-w-4xl gap-6 rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-white/[0.08] dark:bg-slate-900 sm:p-8 lg:grid-cols-2">
         {/* Form */}
         <div className="flex flex-col justify-center">
-          <div className="mb-7 flex items-center gap-2.5">
-            <KordMark size="lg" />
-            <div>
-              <p className="text-[15px] font-semibold tracking-[-0.01em]">Kord</p>
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
-                Unified collaboration
-              </p>
-            </div>
-          </div>
+          <AuthBrand />
 
           <h1 className="font-display text-[2rem] leading-none tracking-[-0.02em]">Welcome back</h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">

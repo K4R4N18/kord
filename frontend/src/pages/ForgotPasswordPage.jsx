@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
-import KordMark from '../components/common/KordMark';
+import AuthBrand from '../components/common/AuthBrand';
 
 export default function ForgotPasswordPage() {
   const { addToast } = useToast();
@@ -30,15 +30,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-white/[0.08] dark:bg-slate-900 sm:p-8">
-        <div className="mb-7 flex items-center gap-2.5">
-          <KordMark size="lg" />
-          <div>
-            <p className="text-[15px] font-semibold tracking-[-0.01em]">Kord</p>
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
-              Unified collaboration
-            </p>
-          </div>
-        </div>
+        <AuthBrand />
 
         <h1 className="font-display text-[2rem] leading-none tracking-[-0.02em]">Forgot password</h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -64,8 +56,16 @@ export default function ForgotPasswordPage() {
                 </Link>
               </p>
             )}
-            <button type="button" onClick={() => setSent('')} className="kord-btn-secondary w-full">
-              Send again to another email
+            <button
+              type="button"
+              onClick={() => {
+                setSent('');
+                setDevResetUrl('');
+                setEmail('');
+              }}
+              className="kord-btn-secondary w-full"
+            >
+              Send to another email
             </button>
           </div>
         ) : (
