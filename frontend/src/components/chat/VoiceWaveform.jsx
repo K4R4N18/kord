@@ -1,8 +1,5 @@
 import React from 'react';
 
-// Tailwind colours are set with bg-* classes elsewhere, so map them to the SVG fill-* pair.
-const toFill = (classes = '') => classes.replace(/\bbg-/g, 'fill-');
-
 /**
  * SVG waveform shared by the voice-note player and the voice inbox.
  * progress is 0..1; bars before it use the active colour.
@@ -11,8 +8,8 @@ export default function VoiceWaveform({
   peaks = [],
   progress = 1,
   className = '',
-  activeClassName = 'bg-brand-500',
-  inactiveClassName = 'bg-slate-300 dark:bg-slate-700',
+  activeClassName = 'fill-brand-500',
+  inactiveClassName = 'fill-slate-300 dark:fill-slate-700',
 }) {
   const count = Math.max(peaks.length, 1);
 
@@ -36,7 +33,7 @@ export default function VoiceWaveform({
             width={0.8}
             height={height}
             rx={0.35}
-            className={played ? toFill(activeClassName) : toFill(inactiveClassName)}
+            className={played ? activeClassName : inactiveClassName}
           />
         );
       })}

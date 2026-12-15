@@ -238,7 +238,7 @@ export default function VoiceInboxPage() {
                       peaks={voicePeaks(item.attachment, 32)}
                       progress={0}
                       className="h-6 w-24"
-                      inactiveClassName="bg-slate-300 dark:bg-slate-600"
+                      inactiveClassName="fill-slate-300 dark:fill-slate-600"
                     />
                     <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                       {formatDuration((item.attachment?.durationMs || 0) / 1000)}

@@ -69,10 +69,11 @@ export default function VoiceRecorder({ onComplete, onCancel }) {
       <button
         type="button"
         onClick={handleCancel}
-        className="rounded-md p-1.5 text-slate-500 hover:text-rose-400"
+        className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-500 hover:text-rose-400"
         title="Cancel recording"
       >
         <X className="w-4 h-4" />
+        Cancel
       </button>
     </div>
   );
