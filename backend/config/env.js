@@ -27,6 +27,11 @@ const config = {
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 900000),
   rateLimitMaxRequests: parsePositiveInt(process.env.RATE_LIMIT_MAX_REQUESTS, 500),
   httpsEnabled: process.env.HTTPS_ENABLED === 'true',
+  // Password reset email. Resend is used only when a key is set; without it
+  // the link is printed to the server log (and returned in development).
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  mailFrom: process.env.MAIL_FROM || 'Kord <onboarding@resend.dev>',
+  passwordResetTtlMinutes: parsePositiveInt(process.env.PASSWORD_RESET_TTL_MINUTES, 60),
 };
 
 module.exports = config;

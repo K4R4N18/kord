@@ -59,6 +59,9 @@ JWT_SECRET=replace_with_a_strong_64_char_random_secret
 JWT_EXPIRES_IN=7d
 MAX_FILE_SIZE_MB=25
 UPLOAD_DIR=uploads
+# Optional: password reset email (Resend). Without it the link goes to the server log.
+RESEND_API_KEY=
+MAIL_FROM=Kord <onboarding@resend.dev>
 ```
 
 3. Configure `frontend/.env` based on `frontend/.env.example`:
@@ -117,6 +120,7 @@ Notes:
 
 - On the free plan Render resets the filesystem on each deploy and restart, so uploaded files live only until then. For permanent uploads move to a paid instance and add a disk (`mountPath: /var/data`) plus `UPLOAD_DIR=/var/data/uploads`. The commented block in `render.yaml` shows it.
 - `CLIENT_URL` can stay unset on Render: `RENDER_EXTERNAL_URL` is used as the CORS origin.
+- Password reset emails need `RESEND_API_KEY` (from resend.com) and, for any address other than your own, a verified domain in `MAIL_FROM`. Without the key the app still works: the reset link is written to the Render log and the page says that email is not set up.
 - The free plan stops the service after 15 minutes without traffic, and the first request after that is slow.
 
 If a deploy fails while it starts with `Could not connect to MongoDB`:

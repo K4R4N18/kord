@@ -33,6 +33,9 @@ const userSchema = new mongoose.Schema(
     e2eePublicKey: { type: mongoose.Schema.Types.Mixed, default: null },
     revokedSessions: { type: [String], default: [] },
     tokenVersion: { type: Number, default: 0 },
+    // SHA-256 of the current password reset token. The raw token is only in the email.
+    passwordResetHash: { type: String, default: '' },
+    passwordResetExpires: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -41,6 +44,8 @@ applySchemaOptions(userSchema, (ret) => {
   delete ret.passwordHash;
   delete ret.revokedSessions;
   delete ret.tokenVersion;
+  delete ret.passwordResetHash;
+  delete ret.passwordResetExpires;
 });
 
 module.exports = mongoose.model('User', userSchema);

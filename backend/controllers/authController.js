@@ -1,7 +1,10 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const config = require('../config/env');
+const { sendPasswordResetEmail } = require('../utils/mailer');
 const { signToken } = require('../middleware/auth');
-const { generateId } = require('../utils/crypto');
+const { generateId, generateSecureToken } = require('../utils/crypto');
 const {
   sanitizeString,
   sanitizeAvatar,
@@ -135,6 +138,77 @@ exports.changePassword = asyncHandler(async (req, res) => {
 
   const token = signToken(req.user, generateId('sess'));
   res.json({ message: 'Password updated successfully.', token });
+});
+
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+exports.forgotPassword = asyncHandler(async (req, res) => {
+  const email = sanitizeString(req.body.email || '', 120).toLowerCase();
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
+  }
+
+  // The same reply is sent for a known and an unknown email, so the endpoint
+  // cannot be used to check which addresses have an account.
+  const reply = { message: 'If an account exists for that email, a reset link is on its way.' };
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.json(reply);
+  }
+
+  const token = generateSecureToken(32);
+  const ttlMinutes = config.passwordResetTtlMinutes;
+  user.passwordResetHash = hashResetToken(token);
+  user.passwordResetExpires = new Date(Date.now() + ttlMinutes * 60 * 1000);
+  await user.save();
+
+  const base = String(config.clientUrl || '').replace(/\/+$/, '');
+  const resetUrl = `${base}/reset-password?token=${encodeURIComponent(token)}`;
+  const mail = await sendPasswordResetEmail({
+    to: user.email,
+    name: user.name,
+    resetUrl,
+    ttlMinutes,
+  });
+
+  const body = { ...reply };
+  if (!mail.sent) {
+    console.warn(`[Password reset] Email not sent (${mail.reason}). Link for ${user.email}: ${resetUrl}`);
+    // In development, hand the link back so the flow works without an email provider.
+    if (config.nodeEnv !== 'production') {
+      body.devResetUrl = resetUrl;
+    }
+  }
+
+  res.json(body);
+});
+
+exports.resetPassword = asyncHandler(async (req, res) => {
+  const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
+  const newPassword = req.body.newPassword || '';
+  if (!token || !isStrongPassword(newPassword)) {
+    return res.status(400).json({ error: 'Enter a new password with 6 or more characters.' });
+  }
+
+  const user = await User.findOne({
+    passwordResetHash: hashResetToken(token),
+    passwordResetExpires: { $gt: new Date() },
+  });
+  if (!user) {
+    return res.status(400).json({ error: 'This reset link is invalid or has expired. Request a new one.' });
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  user.passwordResetHash = '';
+  user.passwordResetExpires = null;
+  // Every old session must sign in again with the new password.
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  user.revokedSessions = [];
+  await user.save();
+
+  res.json({ message: 'Password updated. You can sign in with the new password.' });
 });
 
 exports.logout = asyncHandler(async (req, res) => {
