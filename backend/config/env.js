@@ -13,6 +13,34 @@ if (nodeEnv === 'production' && !jwtSecret) {
   throw new Error('JWT_SECRET environment variable is required in production.');
 }
 
+const storageProvider = (process.env.STORAGE_PROVIDER || 'local').toLowerCase();
+if (!['local', 's3'].includes(storageProvider)) {
+  throw new Error('STORAGE_PROVIDER must be "local" or "s3".');
+}
+
+const s3Config = {
+  bucket: process.env.S3_BUCKET || '',
+  region: process.env.S3_REGION || 'auto',
+  endpoint: process.env.S3_ENDPOINT || '',
+  accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+  secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+  forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+  prefix: (process.env.S3_KEY_PREFIX || 'uploads').replace(/^\/+|\/+$/g, ''),
+};
+
+if (storageProvider === 's3') {
+  const missing = [
+    ['S3_BUCKET', s3Config.bucket],
+    ['S3_ACCESS_KEY_ID', s3Config.accessKeyId],
+    ['S3_SECRET_ACCESS_KEY', s3Config.secretAccessKey],
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missing.length) {
+    throw new Error(`STORAGE_PROVIDER=s3 requires: ${missing.join(', ')}.`);
+  }
+}
+
 const config = {
   port: parsePositiveInt(process.env.PORT, 5000),
   nodeEnv,
@@ -24,6 +52,8 @@ const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   maxFileSizeBytes: parsePositiveInt(process.env.MAX_FILE_SIZE_MB, 25) * 1024 * 1024,
   uploadDir: path.resolve(__dirname, '..', process.env.UPLOAD_DIR || 'uploads'),
+  storageProvider,
+  s3: s3Config,
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 900000),
   rateLimitMaxRequests: parsePositiveInt(process.env.RATE_LIMIT_MAX_REQUESTS, 500),
   httpsEnabled: process.env.HTTPS_ENABLED === 'true',

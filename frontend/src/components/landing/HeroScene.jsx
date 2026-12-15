@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { HERO_SHAPES } from './HeroControls';
+import { HERO_SHAPES } from './heroShapes';
 
 const COLS = 64;
 

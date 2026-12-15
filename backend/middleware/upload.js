@@ -1,11 +1,18 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const config = require('../config/env');
 const { generateId } = require('../utils/crypto');
 
-if (!fs.existsSync(config.uploadDir)) {
-  fs.mkdirSync(config.uploadDir, { recursive: true });
+// With S3 the local folder is only a short-lived staging area.
+const stagingDir =
+  config.storageProvider === 's3'
+    ? path.join(os.tmpdir(), 'kord-upload-staging')
+    : config.uploadDir;
+
+if (!fs.existsSync(stagingDir)) {
+  fs.mkdirSync(stagingDir, { recursive: true });
 }
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -30,7 +37,7 @@ const ALLOWED_EXACT_MIMES = new Set([
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, config.uploadDir);
+    cb(null, stagingDir);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();

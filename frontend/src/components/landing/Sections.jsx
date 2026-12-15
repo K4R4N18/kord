@@ -323,6 +323,7 @@ export function ConversationsSection() {
   const rows = [
     {
       index: '01.1',
+      id: 'messages',
       title: 'Direct messages that behave like messages.',
       body:
         'Read receipts, typing indicators, replies, edits, deletes, reactions, pins, search and unread counts. Encryption is opt-in per conversation: generate an ECDH P-256 key pair in the browser and messages leave the client as AES-256-GCM.',
@@ -331,6 +332,7 @@ export function ConversationsSection() {
     },
     {
       index: '01.2',
+      id: 'groups',
       title: 'Groups with an admin model you can act on.',
       body:
         'Descriptions, avatars, add and remove participants, promote or demote admins, mute notifications, and a dedicated info panel — not a list of names you cannot do anything with.',
@@ -339,6 +341,7 @@ export function ConversationsSection() {
     },
     {
       index: '01.3',
+      id: 'teams',
       title: 'Teams are a workspace, not a channel list.',
       body:
         'A team carries its members, roles, text channels, voice rooms and its own invitation policy. Ownership can be transferred without exporting anything or starting over.',
@@ -356,7 +359,7 @@ export function ConversationsSection() {
       <div className="mt-10 space-y-16 sm:space-y-20">
         {rows.map((row, i) => (
           <Reveal key={row.index} delay={40}>
-            <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div id={row.id} className="grid scroll-mt-24 gap-8 lg:grid-cols-12 lg:gap-12">
               <div className={`lg:col-span-5 ${i % 2 === 1 ? 'lg:order-2' : ''}`}>
                 <p className="font-mono text-[10.5px] tracking-[0.16em] text-paper-500">{row.index}</p>
                 <div className="mt-3">
@@ -396,7 +399,7 @@ export function WorkspaceSection() {
   return (
     <section
       id="workspace"
-      className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10"
+      className="mx-auto w-full max-w-[1240px] scroll-mt-8 px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10"
     >
       <Reveal>
         <SectionHead index="02" label="Workspace" />
@@ -556,7 +559,10 @@ function CallFrame() {
 
 export function CallsSection() {
   return (
-    <section className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10">
+    <section
+      id="calls"
+      className="mx-auto w-full max-w-[1240px] scroll-mt-8 px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10"
+    >
       <Reveal>
         <SectionHead index="03" label="Calls" />
       </Reveal>

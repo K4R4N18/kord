@@ -1,10 +1,6 @@
 import React from 'react';
-
-export const HERO_SHAPES = [
-  { id: 0, index: '01', name: 'Orbit', caption: 'constellation shell' },
-  { id: 1, index: '02', name: 'Flow', caption: 'torus knot' },
-  { id: 2, index: '03', name: 'Field', caption: 'wave surface' },
-];
+import { ArrowDown } from 'lucide-react';
+import { HERO_SHAPES } from './heroShapes';
 
 export function HeroControls({ shape, onChange }) {
   const active = HERO_SHAPES[shape] ?? HERO_SHAPES[0];
@@ -35,22 +31,36 @@ export function HeroControls({ shape, onChange }) {
               }`}
             >
               <span
-                className={`block font-mono text-[8.5px] tracking-[0.14em] ${
+                className={`block font-mono text-[8.5px] uppercase tracking-[0.12em] ${
                   selected ? 'text-brand-300' : 'text-paper-500'
                 }`}
               >
-                {item.index}
+                {item.index} · {item.name}
               </span>
-              <span className="mt-0.5 block text-[11.5px] font-medium">{item.name}</span>
+              <span className="mt-0.5 block text-[11.5px] font-medium">{item.product}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-3 py-2">
+      <p className="border-t border-white/[0.07] px-3 pt-2.5 text-[11px] leading-relaxed text-paper-200">
+        {active.detail}
+      </p>
+
+      <div className="flex items-center justify-between gap-3 px-3 pb-2.5 pt-2">
         <span className="font-mono text-[9px] text-paper-500">{active.caption}</span>
-        <span className="font-mono text-[9px] text-paper-500">move · drag · click</span>
+        <a
+          href={active.target}
+          className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em] text-paper-300 transition-colors hover:text-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+        >
+          See {active.product}
+          <ArrowDown className="h-2.5 w-2.5" />
+        </a>
       </div>
+
+      <p className="border-t border-white/[0.07] px-3 py-2 font-mono text-[9px] text-paper-500">
+        move · drag · click
+      </p>
     </div>
   );
 }

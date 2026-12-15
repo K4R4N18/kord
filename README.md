@@ -20,7 +20,7 @@ kord/
 │   ├── routes/          # Modular Express route definitions (/api/*)
 │   ├── services/        # RBAC/participant permission checks & real-time emitter bridge
 │   ├── sockets/         # Socket.IO real-time messaging, presence, voice rooms & WebRTC signaling
-│   ├── uploads/         # Local disk storage for uploaded attachments (metadata stored in MongoDB)
+│   ├── uploads/         # Local fallback storage for uploads (S3-compatible storage optional)
 │   ├── utils/           # Cryptographic token generators, input sanitization, asyncHandler, avatar generator
 │   ├── .env.example
 │   ├── index.js
@@ -59,6 +59,16 @@ JWT_SECRET=replace_with_a_strong_64_char_random_secret
 JWT_EXPIRES_IN=7d
 MAX_FILE_SIZE_MB=25
 UPLOAD_DIR=uploads
+# local (default) stores uploads on disk. Set s3 to keep uploads and voice notes
+# in a persistent S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2, MinIO).
+STORAGE_PROVIDER=local
+# S3_BUCKET=kord-uploads
+# S3_REGION=auto
+# S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+# S3_ACCESS_KEY_ID=
+# S3_SECRET_ACCESS_KEY=
+# S3_FORCE_PATH_STYLE=false
+# S3_KEY_PREFIX=uploads
 # Optional: password reset email (Resend). Without it the link goes to the server log.
 RESEND_API_KEY=
 MAIL_FROM=Kord <onboarding@resend.dev>
@@ -118,7 +128,7 @@ In production the backend also serves the built React app, so the API, Socket.IO
 
 Notes:
 
-- On the free plan Render resets the filesystem on each deploy and restart, so uploaded files live only until then. For permanent uploads move to a paid instance and add a disk (`mountPath: /var/data`) plus `UPLOAD_DIR=/var/data/uploads`. The commented block in `render.yaml` shows it.
+- On the free plan Render resets the filesystem on each deploy and restart, so local uploads and voice notes live only until then. To keep them, create a bucket on any S3-compatible provider (Cloudflare R2, AWS S3, Backblaze B2, MinIO), keep it private, and set `STORAGE_PROVIDER=s3` plus the `S3_*` variables from `backend/.env.example` in the Render dashboard. The backend streams `/uploads/:filename` and authenticated downloads from the bucket, so existing `/uploads/...` URLs keep working. Existing files that are still on the local disk stay readable as a fallback. Alternatively, move to a paid instance and add a disk (`mountPath: /var/data`) plus `UPLOAD_DIR=/var/data/uploads`; the commented block in `render.yaml` shows it.
 - `CLIENT_URL` can stay unset on Render: `RENDER_EXTERNAL_URL` is used as the CORS origin.
 - Password reset emails need `RESEND_API_KEY` (from resend.com) and, for any address other than your own, a verified domain in `MAIL_FROM`. Without the key the reset link is written to the server log, and in local development the page also shows the link.
 - The free plan stops the service after 15 minutes without traffic, and the first request after that is slow.

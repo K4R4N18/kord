@@ -1,4 +1,5 @@
 const http = require('http');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -6,6 +7,7 @@ const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 
 const config = require('./config/env');
+const storage = require('./services/storage');
 const { connectDB } = require('./config/db');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { authenticateSocket } = require('./middleware/auth');
@@ -66,24 +68,64 @@ app.use('/api', apiLimiter);
 // Files stay public because <img>/<audio> cannot send an Authorization header, but every
 // response is pinned to its declared type and sandboxed so nothing can run as a document.
 const INLINE_UPLOAD_TYPES = /^(image\/(png|jpeg|gif|webp)|audio\/|video\/)/;
-app.use(
-  '/uploads',
-  (req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    next();
-  },
-  express.static(config.uploadDir, {
-    dotfiles: 'deny',
-    index: false,
-    setHeaders: (res) => {
-      const type = String(res.getHeader('Content-Type') || '');
-      if (!INLINE_UPLOAD_TYPES.test(type)) {
-        res.setHeader('Content-Disposition', 'attachment');
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  next();
+});
+
+if (storage.isRemote()) {
+  app.get('/uploads/:filename', async (req, res, next) => {
+    const { filename } = req.params;
+    if (!storage.isValidFilename(filename)) {
+      return res.status(404).json({ error: 'File not found.' });
+    }
+
+    try {
+      const object = await storage.getObject(filename, req.headers.range);
+      if (object?.Body) {
+        const type = String(object.ContentType || 'application/octet-stream');
+        res.setHeader('Content-Type', type);
+        res.setHeader('Accept-Ranges', object.AcceptRanges || 'bytes');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        if (object.ETag) res.setHeader('ETag', object.ETag);
+        if (object.ContentLength != null) {
+          res.setHeader('Content-Length', String(object.ContentLength));
+        }
+        if (object.ContentRange) res.setHeader('Content-Range', object.ContentRange);
+        if (!INLINE_UPLOAD_TYPES.test(type)) {
+          res.setHeader('Content-Disposition', 'attachment');
+        }
+        res.status(object.$metadata?.httpStatusCode === 206 ? 206 : 200);
+        object.Body.on('error', () => res.destroy());
+        object.Body.pipe(res);
+        return undefined;
       }
-    },
-  })
-);
+    } catch (err) {
+      if (storage.isRangeError(err)) return res.status(416).end();
+      if (!storage.isNotFoundError(err)) return next(err);
+    }
+
+    // Files uploaded before S3 was enabled may still exist on the local disk.
+    const localFile = storage.localPath(filename);
+    if (fs.existsSync(localFile)) return res.sendFile(localFile);
+    return res.status(404).json({ error: 'File not found.' });
+  });
+} else {
+  app.use(
+    '/uploads',
+    express.static(config.uploadDir, {
+      dotfiles: 'deny',
+      index: false,
+      setHeaders: (res) => {
+        const type = String(res.getHeader('Content-Type') || '');
+        if (!INLINE_UPLOAD_TYPES.test(type)) {
+          res.setHeader('Content-Disposition', 'attachment');
+        }
+      },
+    })
+  );
+}
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -93,6 +135,7 @@ app.get('/api/health', (_req, res) => {
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
     environment: config.nodeEnv,
     httpsReady: config.httpsEnabled,
+    storage: config.storageProvider,
     timestamp: new Date().toISOString(),
   });
 });
@@ -116,7 +159,6 @@ app.use('/api/voice', voiceRoutes);
 // client-side routes such as /app/voice.
 if (config.nodeEnv === 'production') {
   const path = require('path');
-  const fs = require('fs');
   const clientDist = path.resolve(__dirname, '..', 'frontend', 'dist');
   const clientIndex = path.join(clientDist, 'index.html');
 
@@ -138,6 +180,11 @@ async function startServer(port = config.port) {
   return new Promise((resolve) => {
     server.listen(port, () => {
       console.log(`Kord backend running on http://localhost:${port}`);
+      console.log(
+        `File storage: ${
+          config.storageProvider === 's3' ? `s3 (${config.s3.bucket})` : 'local disk'
+        }`
+      );
       resolve(server);
     });
   });

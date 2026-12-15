@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import '../landing.css';
@@ -31,6 +31,31 @@ const INSIDE = [
 export default function LandingPage() {
   const heroRef = useRef(null);
   const [sceneShape, setSceneShape] = useState(0);
+
+  // Keep the hero shape in step with the product chapter on screen.
+  useEffect(() => {
+    const chapters = [
+      ['messages', 0],
+      ['workspace', 1],
+      ['calls', 2],
+    ]
+      .map(([id, shape]) => ({ el: document.getElementById(id), shape }))
+      .filter((item) => item.el);
+    if (!chapters.length) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const chapter = chapters.find((item) => item.el === entry.target);
+          if (chapter) setSceneShape(chapter.shape);
+        });
+      },
+      { rootMargin: '-35% 0px -55% 0px', threshold: 0 }
+    );
+    chapters.forEach((item) => observer.observe(item.el));
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="lp min-h-screen w-full bg-ink-900">
