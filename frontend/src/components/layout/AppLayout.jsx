@@ -181,7 +181,7 @@ export default function AppLayout() {
             </button>
 
             {notifOpen && (
-              <div className="absolute left-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-lg dark:border-white/[0.08] dark:bg-slate-900 sm:left-auto sm:right-0">
+              <div className="fixed inset-x-2 top-16 z-50 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-lg dark:border-white/[0.08] dark:bg-slate-900 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-80">
                 <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                     Notifications ({unreadNotifications} unread)
