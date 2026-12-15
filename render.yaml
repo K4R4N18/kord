@@ -10,6 +10,9 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /api/health
+    # Start a deploy on every push to the linked branch (main).
+    # The newer name of this field is autoDeployTrigger: commit.
+    autoDeploy: true
     # NODE_ENV is intentionally NOT set as a service env var: with
     # NODE_ENV=production, npm ci skips devDependencies and the Vite build dies.
     # --include=dev keeps the frontend toolchain, and the start command sets
