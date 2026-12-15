@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import '../landing.css';
 import LandingNav from '../components/landing/LandingNav';
 import ProductDemo from '../components/landing/ProductDemo';
 import LandingFooter from '../components/landing/LandingFooter';
+import { HeroControls } from '../components/landing/HeroControls';
+
+// Three.js is large: keep it out of the entry chunk used by login and app pages.
+const HeroScene = lazy(() => import('../components/landing/HeroScene'));
 import {
   Reveal,
   StatStrip,
@@ -25,13 +29,20 @@ const INSIDE = [
 ];
 
 export default function LandingPage() {
+  const heroRef = useRef(null);
+  const [sceneShape, setSceneShape] = useState(0);
+
   return (
     <div className="lp min-h-screen w-full bg-ink-900">
       <LandingNav />
 
       <main>
         {/* Hero */}
-        <section className="mx-auto w-full max-w-[1240px] px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10 lg:pt-36">
+        <div ref={heroRef} className="relative isolate overflow-hidden">
+          <Suspense fallback={null}>
+            <HeroScene containerRef={heroRef} shape={sceneShape} />
+          </Suspense>
+          <section className="relative z-10 mx-auto w-full max-w-[1240px] px-5 pb-10 pt-28 sm:px-8 sm:pt-32 sm:pb-14 lg:px-10 lg:pt-36">
           <Reveal>
             <div className="flex items-center gap-3">
               <span className="h-1 w-1 rounded-full bg-emerald-400" />
@@ -77,20 +88,24 @@ export default function LandingPage() {
             </Reveal>
 
             <Reveal delay={140} className="lg:col-span-4 lg:col-start-9">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-paper-500">
-                Inside Kord
-              </p>
-              <ul className="mt-3 divide-y divide-white/[0.07] border-y border-white/[0.07]">
-                {INSIDE.map((item) => (
-                  <li key={item.index} className="flex items-center gap-3 py-2.5">
-                    <span className="font-mono text-[9.5px] text-paper-500">{item.index}</span>
-                    <span className="text-[12.5px] text-paper-200">{item.label}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="rounded-xl border border-white/[0.08] bg-ink-950/75 p-4 backdrop-blur-md">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-paper-500">
+                  Inside Kord
+                </p>
+                <ul className="mt-3 divide-y divide-white/[0.07] border-y border-white/[0.07]">
+                  {INSIDE.map((item) => (
+                    <li key={item.index} className="flex items-center gap-3 py-2.5">
+                      <span className="font-mono text-[9.5px] text-paper-500">{item.index}</span>
+                      <span className="text-[12.5px] text-paper-200">{item.label}</span>
+                    </li>
+                  ))}
+                </ul>
+                <HeroControls shape={sceneShape} onChange={setSceneShape} />
+              </div>
             </Reveal>
           </div>
-        </section>
+          </section>
+        </div>
 
         {/* Live workspace preview */}
         <section className="mx-auto mt-16 w-full max-w-[1240px] px-5 sm:mt-20 sm:px-8 lg:px-10">
