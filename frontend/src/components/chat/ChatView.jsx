@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Send,
   Mic,
@@ -20,19 +21,38 @@ import {
   X,
   UploadCloud,
   Hash,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../utils/api';
-import { formatDuration, formatTime } from '../../utils/format';
+import { formatDuration, formatTime, toDateTimeLocalInput } from '../../utils/format';
 import { decryptFromPeer, encryptForPeer, hasLocalKeyPair } from '../../utils/cryptoE2EE';
 import Avatar from '../common/Avatar';
 import EmojiPicker from '../common/EmojiPicker';
 import AttachmentPreview from '../common/AttachmentPreview';
 import VoiceRecorder from './VoiceRecorder';
+import CommitmentCard from './CommitmentCard';
+import CommitmentModal from './CommitmentModal';
+import CommitmentsPanel from './CommitmentsPanel';
 import { MessageSkeleton } from '../common/Skeleton';
+
+// Replace one commitment by id, or prepend it when it is new.
+function upsertCommitment(list, commitment) {
+  if (!commitment?.id) return list;
+  return list.some((c) => c.id === commitment.id)
+    ? list.map((c) => (c.id === commitment.id ? commitment : c))
+    : [commitment, ...list];
+}
+
+// Default deadline: one day from now, rounded down to the hour.
+function defaultCommitmentDue() {
+  const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  date.setMinutes(0, 0, 0);
+  return date;
+}
 
 export default function ChatView({
   targetType,
@@ -71,10 +91,22 @@ export default function ChatView({
   const [localPinnedIds, setLocalPinnedIds] = useState(pinnedIds);
   const [recorderOpen, setRecorderOpen] = useState(false);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusMessageId = searchParams.get('message');
+  const [commitments, setCommitments] = useState([]);
+  const [commitmentsOpen, setCommitmentsOpen] = useState(false);
+  const [commitmentModal, setCommitmentModal] = useState(null);
+  const [commitmentForm, setCommitmentForm] = useState({ title: '', assigneeId: '', dueAt: '' });
+  const [savingCommitment, setSavingCommitment] = useState(false);
+  const [highlightMessageId, setHighlightMessageId] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const searchActiveRef = useRef(false);
+  const highlightTimerRef = useRef(null);
+  const loadedTargetRef = useRef('');
 
   useEffect(() => {
     searchActiveRef.current = Boolean(searchOpen && searchQuery.trim());
@@ -92,6 +124,7 @@ export default function ChatView({
         const qs = query ? `?q=${encodeURIComponent(query)}` : '';
         const res = await api.get(`/messages/${targetType}/${targetId}${qs}`);
         setMessages(res.messages || []);
+        loadedTargetRef.current = `${targetType}:${targetId}`;
       } catch (err) {
         addToast(err.message || 'Failed to load messages', 'error');
       } finally {
@@ -101,10 +134,29 @@ export default function ChatView({
     [targetType, targetId, addToast]
   );
 
+  const fetchCommitments = useCallback(async () => {
+    if (!targetType || !targetId) return;
+    try {
+      const res = await api.get(`/commitments?targetType=${targetType}&targetId=${targetId}`);
+      setCommitments(res.commitments || []);
+    } catch {
+      // The chat still works when the commitment list cannot load.
+    }
+  }, [targetType, targetId]);
+
+  const highlightAndScroll = useCallback((messageId) => {
+    clearTimeout(highlightTimerRef.current);
+    setHighlightMessageId(messageId);
+    const el = document.getElementById(`message-${messageId}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    highlightTimerRef.current = setTimeout(() => setHighlightMessageId(null), 3000);
+  }, []);
+
   // Every thread starts clean: drafts, attachments and decrypted text are per-thread.
   useEffect(() => {
     clearTimeout(typingTimeoutRef.current);
     fetchMessages();
+    fetchCommitments();
     setReplyTo(null);
     setEditingMsg(null);
     setSearchOpen(false);
@@ -115,7 +167,11 @@ export default function ChatView({
     setEmojiAnchor(null);
     setReactionPicker(null);
     setDecryptedMap({});
-  }, [fetchMessages]);
+    setCommitments([]);
+    setCommitmentsOpen(false);
+    setCommitmentModal(null);
+    setHighlightMessageId(null);
+  }, [fetchMessages, fetchCommitments]);
 
   // Decrypt any E2EE messages if local key pair exists
   useEffect(() => {
@@ -200,10 +256,30 @@ export default function ChatView({
       }
     };
 
+    const onCommitment = ({ commitment } = {}) => {
+      if (
+        !commitment ||
+        commitment.targetType !== targetType ||
+        commitment.targetId !== targetId
+      ) {
+        return;
+      }
+      setCommitments((prev) => upsertCommitment(prev, commitment));
+    };
+
+    const commitmentEvents = [
+      'commitment:created',
+      'commitment:updated',
+      'commitment:completed',
+      'commitment:cancelled',
+      'commitment:overdue',
+    ];
+
     socket.on('message:receive', onReceive);
     socket.on('message:updated', onUpdated);
     socket.on('message:read', onRead);
     socket.on('target:pinnedUpdated', onPinnedUpdated);
+    commitmentEvents.forEach((eventName) => socket.on(eventName, onCommitment));
 
     return () => {
       if (usesChannelRoom) socket.emit('channel:leave', { targetType, targetId, mode: 'text' });
@@ -211,8 +287,46 @@ export default function ChatView({
       socket.off('message:updated', onUpdated);
       socket.off('message:read', onRead);
       socket.off('target:pinnedUpdated', onPinnedUpdated);
+      commitmentEvents.forEach((eventName) => socket.off(eventName, onCommitment));
     };
   }, [socket, targetType, targetId, user?.id]);
+
+  // Overdue chips flip on their own when a deadline passes while the chat is open.
+  // Only tick while this chat has at least one open commitment.
+  useEffect(() => {
+    if (!commitments.some((c) => c.status === 'open')) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [commitments]);
+
+  useEffect(() => () => clearTimeout(highlightTimerRef.current), []);
+
+  // A notification or panel link opens the chat with ?message=<id>. Wait for this
+  // thread to load, highlight the source message, then remove the query parameter.
+  useEffect(() => {
+    if (!focusMessageId || loading) return;
+    if (loadedTargetRef.current !== `${targetType}:${targetId}`) return;
+    const found = messages.some((m) => m.id === focusMessageId);
+    if (found) {
+      highlightAndScroll(focusMessageId);
+    } else {
+      addToast('That message is not in the loaded history.', 'info');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('message');
+    setSearchParams(next, { replace: true });
+  }, [
+    focusMessageId,
+    loading,
+    messages,
+    searchParams,
+    setSearchParams,
+    addToast,
+    highlightAndScroll,
+    targetType,
+    targetId,
+  ]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -360,6 +474,101 @@ export default function ChatView({
     }
   };
 
+  const openCreateCommitment = (msg) => {
+    const readable = decryptedMap[msg.id] || (msg.encrypted ? '' : msg.content) || '';
+    setCommitmentModal({ mode: 'create', message: msg });
+    setCommitmentForm({
+      title: readable.trim().slice(0, 140),
+      assigneeId: user?.id || '',
+      dueAt: toDateTimeLocalInput(defaultCommitmentDue()),
+    });
+  };
+
+  const openEditCommitment = (commitment) => {
+    setCommitmentModal({ mode: 'edit', commitment });
+    setCommitmentForm({
+      title: commitment.title || '',
+      assigneeId: commitment.assignee?.id || commitment.assigneeId || '',
+      dueAt: toDateTimeLocalInput(commitment.dueAt),
+    });
+  };
+
+  const handleCommitmentSubmit = async (e) => {
+    e.preventDefault();
+    if (!commitmentModal) return;
+    const title = commitmentForm.title.trim();
+    if (!title) {
+      addToast('Add a short title for the commitment.', 'error');
+      return;
+    }
+    if (!commitmentForm.assigneeId) {
+      addToast('Choose an owner for the commitment.', 'error');
+      return;
+    }
+    const due = new Date(commitmentForm.dueAt);
+    if (Number.isNaN(due.getTime())) {
+      addToast('Choose a valid deadline.', 'error');
+      return;
+    }
+
+    setSavingCommitment(true);
+    try {
+      if (commitmentModal.mode === 'create') {
+        const res = await api.post(`/messages/${commitmentModal.message.id}/commitments`, {
+          title,
+          assigneeId: commitmentForm.assigneeId,
+          dueAt: due.toISOString(),
+        });
+        setCommitments((prev) => upsertCommitment(prev, res.commitment));
+        addToast('Commitment created.', 'success');
+      } else {
+        const res = await api.patch(`/commitments/${commitmentModal.commitment.id}`, {
+          title,
+          assigneeId: commitmentForm.assigneeId,
+          dueAt: due.toISOString(),
+        });
+        setCommitments((prev) => upsertCommitment(prev, res.commitment));
+        addToast('Commitment updated.', 'success');
+      }
+      setCommitmentModal(null);
+    } catch (err) {
+      addToast(err.message || 'Could not save the commitment.', 'error');
+    } finally {
+      setSavingCommitment(false);
+    }
+  };
+
+  const handleCommitmentStatus = async (commitment, status) => {
+    if (status === 'cancelled') {
+      const ok = await confirm({
+        title: 'Cancel commitment',
+        message: `Cancel "${commitment.title}"? The card will stay in Closed history.`,
+        confirmLabel: 'Cancel commitment',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await api.patch(`/commitments/${commitment.id}`, { status });
+      setCommitments((prev) => upsertCommitment(prev, res.commitment));
+      addToast(
+        status === 'done' ? 'Commitment completed.' : 'Commitment cancelled.',
+        status === 'done' ? 'success' : 'info'
+      );
+    } catch (err) {
+      addToast(err.message || 'Could not update the commitment.', 'error');
+    }
+  };
+
+  const jumpToMessage = (messageId) => {
+    setCommitmentsOpen(false);
+    if (!messages.some((m) => m.id === messageId)) {
+      addToast('The source message is not in the loaded history.', 'info');
+      return;
+    }
+    setTimeout(() => highlightAndScroll(messageId), 80);
+  };
+
   const activeTypers = Object.entries(typingMap[`${targetType}:${targetId}`] || {})
     .filter(([uid]) => uid !== user?.id)
     .map(([, name]) => name);
@@ -376,6 +585,52 @@ export default function ChatView({
       : targetType === 'group'
         ? Boolean(entity?.admins?.some((id) => id === user?.id))
         : false;
+
+  // People who can own a commitment in this chat, in one deduplicated list.
+  const commitmentMembers = useMemo(() => {
+    const map = new Map();
+    if (user?.id) map.set(user.id, user);
+    if (targetType === 'dm' && entity?.peer?.id) {
+      map.set(entity.peer.id, entity.peer);
+    } else if (targetType === 'group') {
+      (entity?.memberProfiles || []).forEach((member) => {
+        if (member?.id) map.set(member.id, member);
+      });
+    } else if (targetType === 'channel') {
+      (team?.members || []).forEach((entry) => {
+        const member = entry.user || { id: entry.userId };
+        if (member?.id) map.set(member.id, member);
+      });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''))
+    );
+  }, [targetType, entity, team, user]);
+
+  // One card under each message: prefer the open commitment, else the newest.
+  const commitmentsByMessage = useMemo(() => {
+    const map = new Map();
+    commitments.forEach((commitment) => {
+      const existing = map.get(commitment.messageId);
+      if (!existing) {
+        map.set(commitment.messageId, commitment);
+        return;
+      }
+      if (commitment.status === 'open' && existing.status !== 'open') {
+        map.set(commitment.messageId, commitment);
+        return;
+      }
+      if (
+        commitment.status === existing.status &&
+        new Date(commitment.createdAt).getTime() > new Date(existing.createdAt).getTime()
+      ) {
+        map.set(commitment.messageId, commitment);
+      }
+    });
+    return map;
+  }, [commitments]);
+
+  const openCommitmentCount = commitments.filter((c) => c.status === 'open').length;
 
   return (
     <div
@@ -471,6 +726,20 @@ export default function ChatView({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setCommitmentsOpen(true)}
+            className="relative inline-flex items-center gap-1 p-2 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            title="Commitments"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            {openCommitmentCount > 0 && (
+              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">
+                {openCommitmentCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -570,12 +839,17 @@ export default function ChatView({
                 : msg.content;
             const readCount = (msg.readBy || []).length;
             const deliveredCount = (msg.deliveredTo || []).length;
+            const commitment = commitmentsByMessage.get(msg.id);
+            const hasOpenCommitment = commitment?.status === 'open';
 
             return (
               <div
                 key={msg.id}
+                id={`message-${msg.id}`}
                 className={`group relative flex items-start gap-3 rounded-md px-3 py-2 transition hover:bg-slate-100/80 dark:hover:bg-slate-800/40 ${
                   isPinned ? 'bg-amber-500/5 border border-amber-500/20' : ''
+                } ${
+                  highlightMessageId === msg.id ? 'ring-2 ring-brand-500/60 bg-brand-500/[0.07]' : ''
                 }`}
               >
                 <Avatar
@@ -637,6 +911,18 @@ export default function ChatView({
                         <AttachmentPreview key={`${att.id || idx}`} attachment={att} />
                       ))}
                     </div>
+                  )}
+
+                  {/* Commitment card */}
+                  {!msg.deleted && commitment && (
+                    <CommitmentCard
+                      commitment={commitment}
+                      currentUserId={user?.id}
+                      now={now}
+                      onDone={(item) => handleCommitmentStatus(item, 'done')}
+                      onEdit={openEditCommitment}
+                      onCancel={(item) => handleCommitmentStatus(item, 'cancelled')}
+                    />
                   )}
 
                   {/* Reactions + Read Receipt row */}
@@ -730,6 +1016,16 @@ export default function ChatView({
                     >
                       <Pin className={`w-3.5 h-3.5 ${isPinned ? 'text-amber-700 dark:text-amber-500' : ''}`} />
                     </button>
+                    {!hasOpenCommitment && (
+                      <button
+                        type="button"
+                        onClick={() => openCreateCommitment(msg)}
+                        className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300"
+                        title="Make commitment"
+                      >
+                        <ClipboardCheck className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     {isMine && !msg.encrypted && (
                       <button
                         type="button"
@@ -932,6 +1228,28 @@ export default function ChatView({
           </form>
         )}
       </div>
+
+      {commitmentModal && (
+        <CommitmentModal
+          modal={commitmentModal}
+          form={commitmentForm}
+          setForm={setCommitmentForm}
+          members={commitmentMembers}
+          currentUserId={user?.id}
+          saving={savingCommitment}
+          onClose={() => setCommitmentModal(null)}
+          onSubmit={handleCommitmentSubmit}
+        />
+      )}
+
+      {commitmentsOpen && (
+        <CommitmentsPanel
+          commitments={commitments}
+          now={now}
+          onClose={() => setCommitmentsOpen(false)}
+          onJump={jumpToMessage}
+        />
+      )}
     </div>
   );
 }

@@ -7,6 +7,8 @@ import {
   Bell,
   Check,
   ChevronDown,
+  ClipboardCheck,
+  Clock,
   Copy,
   Hash,
   Lock,
@@ -595,7 +597,117 @@ export function CallsSection() {
   );
 }
 
-/* ---------- 04 security ---------- */
+/* ---------- 04 commitments ---------- */
+
+function CommitmentsFlow() {
+  return (
+    <Panel>
+      <PanelBar>
+        <Label>Commitments</Label>
+        <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] text-paper-500">
+          <ClipboardCheck className="h-2.5 w-2.5" /> kord.commitments
+        </span>
+      </PanelBar>
+
+      <div className="space-y-3 p-4">
+        <div className="rounded-md border border-white/[0.07] bg-white/[0.02] px-3 py-2.5">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper-500">
+            01 · message
+          </p>
+          <p className="mt-1.5 text-[12.5px] text-paper-200">Send the release notes by Friday.</p>
+        </div>
+
+        <div className="flex items-center gap-2 pl-1 font-mono text-[9px] uppercase tracking-[0.16em] text-paper-500">
+          <ChevronDown className="h-3 w-3 -rotate-90" />
+          Make commitment
+        </div>
+
+        <div className="rounded-md border border-brand-500/25 bg-brand-500/[0.06] px-3 py-3">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper-500">
+            02 · commitment card
+          </p>
+          <div className="mt-2.5 flex items-start gap-3">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-500/15 text-brand-300">
+              <ClipboardCheck className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-medium text-paper">Send the release notes</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-paper-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Avatar initials="NS" />
+                  Nadia · owner
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-1.5 py-0.5 font-mono text-[9px] text-paper-300">
+                  <Clock className="h-2.5 w-2.5" /> Due Fri · 17:00
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">
+                  <Check className="h-2.5 w-2.5" /> Done
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-md border border-rose-500/25 bg-rose-500/[0.05] px-3 py-3">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-rose-300">
+            03 · overdue reminder
+          </p>
+          <div className="mt-2 flex items-start gap-2.5">
+            <Bell className="mt-0.5 h-3 w-3 shrink-0 text-rose-300" />
+            <div>
+              <p className="text-[11.5px] text-paper-200">
+                Commitment overdue: Send the release notes
+              </p>
+              <p className="mt-0.5 font-mono text-[9px] text-paper-500">
+                owner notified · card turns red in chat
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+export function CommitmentsSection() {
+  return (
+    <section
+      id="commitments"
+      className="mx-auto w-full max-w-[1240px] scroll-mt-8 px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10"
+    >
+      <Reveal>
+        <SectionHead index="04" label="Commitments" />
+      </Reveal>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-12">
+        <Reveal className="lg:col-span-5">
+          <Title>Words become work.</Title>
+          <div className="mt-5">
+            <Lead>
+              Turn any message in a DM, group or team channel into a commitment with one owner and
+              a deadline. Kord reminds the owner when it is due, tracks overdue items, and marks the
+              message done when the work is finished.
+            </Lead>
+          </div>
+          <Facts
+            items={[
+              'message-linked cards in every chat',
+              'one owner + one deadline',
+              'overdue reminder notification',
+              'open and closed history in the chat header',
+            ]}
+          />
+        </Reveal>
+
+        <Reveal delay={80} className="lg:col-span-7">
+          <CommitmentsFlow />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- 05 security ---------- */
 
 const SECURITY_ROWS = [
   { label: 'transport', value: 'TLS · CORS pinned to CLIENT_URL' },
@@ -614,7 +726,7 @@ export function SecuritySection() {
       className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10"
     >
       <Reveal>
-        <SectionHead index="04" label="Security" />
+        <SectionHead index="05" label="Security" />
       </Reveal>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-12">
@@ -736,7 +848,7 @@ export function InviteSection() {
   return (
     <section className="mx-auto w-full max-w-[1240px] px-5 pt-24 sm:px-8 sm:pt-28 lg:px-10">
       <Reveal>
-        <SectionHead index="05" label="Invitations" />
+        <SectionHead index="06" label="Invitations" />
       </Reveal>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-12">

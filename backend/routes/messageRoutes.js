@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const messageController = require('../controllers/messageController');
+const commitmentController = require('../controllers/commitmentController');
 const { requireAuth } = require('../middleware/auth');
 
 router.use(requireAuth);
@@ -8,6 +9,7 @@ router.get('/:targetType(dm|group|channel)/:targetId', messageController.getMess
 router.post('/:targetType(dm|group|channel)/:targetId', messageController.sendMessage);
 router.patch('/:id', messageController.editMessage);
 router.delete('/:id', messageController.deleteMessage);
+router.post('/:id/commitments', commitmentController.createCommitment);
 router.post('/:id/reactions', messageController.toggleReaction);
 router.post('/:id/pin', messageController.togglePin);
 

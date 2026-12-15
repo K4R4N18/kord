@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, MessageSquare, AtSign, UserPlus, PhoneMissed, Megaphone } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  MessageSquare,
+  AtSign,
+  UserPlus,
+  PhoneMissed,
+  Megaphone,
+  ClipboardCheck,
+} from 'lucide-react';
 import { useSocket } from '../context/SocketContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { formatRelativeTime } from '../utils/format';
@@ -13,6 +22,7 @@ const TYPE_ICONS = {
   invite_accepted: UserPlus,
   call_missed: PhoneMissed,
   announcement: Megaphone,
+  commitment: ClipboardCheck,
 };
 
 export default function NotificationCenterPage() {
@@ -41,7 +51,7 @@ export default function NotificationCenterPage() {
             Notification center
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {unreadNotifications} unread alert(s) across messages, mentions, calls, and workspace invitations.
+            {unreadNotifications} unread alert(s) across messages, mentions, calls, commitments, and workspace invitations.
           </p>
         </div>
 

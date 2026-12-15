@@ -27,6 +27,8 @@ const fileRoutes = require('./routes/fileRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const callRoutes = require('./routes/callRoutes');
 const voiceRoutes = require('./routes/voiceRoutes');
+const commitmentRoutes = require('./routes/commitmentRoutes');
+const { startCommitmentReminderTimer } = require('./services/commitmentReminder');
 
 const app = express();
 const server = http.createServer(app);
@@ -153,6 +155,7 @@ app.use('/api/files', fileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/calls', callRoutes);
 app.use('/api/voice', voiceRoutes);
+app.use('/api/commitments', commitmentRoutes);
 
 // Serve the built React app from the same origin in production, so one service
 // hosts the API and the UI. Unknown non-API paths fall back to index.html for
@@ -185,6 +188,7 @@ async function startServer(port = config.port) {
           config.storageProvider === 's3' ? `s3 (${config.s3.bucket})` : 'local disk'
         }`
       );
+      startCommitmentReminderTimer();
       resolve(server);
     });
   });

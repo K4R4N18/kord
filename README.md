@@ -158,6 +158,29 @@ cd ../backend && NODE_ENV=production JWT_SECRET=local_test_secret PORT=5000 node
 6. **WebRTC Audio/Video Calling (`/app/call/:callId`)**: Real `RTCPeerConnection` + Socket.IO signaling for 1:1 & group calls, incoming call modal, mute/camera/screen sharing, device selector, and persistent call history.
 7. **File Attachments**: Drag-and-drop & picker uploads via Multer with progress bar, MongoDB attachment metadata persistence, image lightbox, audio playback, PDF modal preview, and authenticated downloads.
 8. **Notifications (`/app/notifications`)**: Real-time unread badge, header dropdown, and full Notification Center persisted in MongoDB.
+9. **Commitments — turn messages into tracked work**: Turn any message in a DM, group or team channel into a commitment with one owner and a deadline. A compact card appears under the message, the owner gets a notification, overdue commitments trigger one reminder and turn red, and the owner can mark the item done. Each chat header has a Commitments panel with Open and Closed tabs that jumps to the source message.
+
+---
+
+## Commitments Lifecycle & API
+
+Any non-deleted message can become a commitment. The card stays linked to that message.
+
+1. **Create (`open`)**: The message author or any chat member opens the message menu and picks **Make commitment**. The title defaults to the message text (max 140 characters), and the creator chooses an owner from the chat members and a deadline. In an E2EE DM the client supplies a readable title because the server cannot read the ciphertext. The owner gets a `commitment` notification. Only one open commitment can exist per message.
+2. **Edit (`open`)**: The creator can change the title, owner or deadline. A new owner gets a notification; a new deadline clears the previous reminder so the item can be reminded again when the new deadline passes.
+3. **Overdue reminder**: A server timer checks every minute for open commitments past their deadline. It marks `lastReminderAt`, creates one `commitment` notification for the owner, and emits `commitment:overdue` to the owner and the chat room. The card shows **Overdue**. One reminder fires per deadline.
+4. **Close (`done` or `cancelled`)**: The creator or the assignee can mark it done or cancel it. The card updates in real time for everyone, and the item moves from Open to Closed in the chat panel. Reopening is not supported.
+
+**API routes**
+
+- `POST /api/messages/:id/commitments` — create from a message. Body: `title` (optional for plain messages, required for E2EE), `assigneeId`, `dueAt` (ISO date).
+- `GET /api/commitments?targetType=dm|group|channel&targetId=<id>` — list commitments for a chat the caller can access. Optional `status` filter.
+- `GET /api/commitments/mine` — list commitments assigned to the caller. Optional `status` filter.
+- `PATCH /api/commitments/:id` — creator edits `title`, `assigneeId` or `dueAt`; creator or assignee sends `status: 'done' | 'cancelled'` to close it.
+
+**Realtime events**: `commitment:created`, `commitment:updated`, `commitment:completed`, `commitment:cancelled`, `commitment:overdue`.
+
+Deadlines are stored in UTC and shown in the viewer's local time. Access checks reuse the same DM, group and workspace role rules as messages. The unique partial index on `Commitment.messageId` (where `status: 'open'`) prevents two active commitments on one message.
 
 ---
 

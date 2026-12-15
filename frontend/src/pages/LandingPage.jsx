@@ -15,6 +15,7 @@ import {
   ConversationsSection,
   WorkspaceSection,
   CallsSection,
+  CommitmentsSection,
   SecuritySection,
   InviteSection,
   ClosingSection,
@@ -152,6 +153,7 @@ export default function LandingPage() {
         <ConversationsSection />
         <WorkspaceSection />
         <CallsSection />
+        <CommitmentsSection />
         <SecuritySection />
         <InviteSection />
         <ClosingSection />
