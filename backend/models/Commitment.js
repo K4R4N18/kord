@@ -17,7 +17,6 @@ const commitmentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Message',
       required: true,
-      index: true,
     },
     title: { type: String, required: true, trim: true, maxlength: 140 },
     assigneeId: {
