@@ -555,7 +555,8 @@ export function SocketProvider({ children }) {
 
   const toggleMic = useCallback(() => {
     // A manual mic click wins: leave push-to-talk so the two modes cannot fight.
-    if (pttEnabledRef.current) {
+    const wasPtt = pttEnabledRef.current;
+    if (wasPtt) {
       pttEnabledRef.current = false;
       setPttEnabledState(false);
       try {
@@ -565,7 +566,8 @@ export function SocketProvider({ children }) {
       }
     }
     setPttActive(false);
-    applyMicState(micMuted);
+    // Push-to-talk keeps the mic closed, so a click there opens it for normal use.
+    applyMicState(wasPtt ? true : micMuted);
   }, [micMuted, applyMicState]);
 
   // Push-to-talk: only the mic track is toggled, the peer connection stays intact.
@@ -854,13 +856,12 @@ export function SocketProvider({ children }) {
       setActiveVoiceChannel({ team, channel, muted: false });
       setMicMuted(false);
 
-      let stillHere = true;
       socket.emit(
         'channel:join',
         { targetType: 'channel', targetId: channel.id, mode: 'voice' },
         (result) => {
           // Mute only after the server put this socket in the room, otherwise it is lost.
-          if (!stillHere || result?.error || !pttEnabledRef.current) return;
+          if (result?.error || !pttEnabledRef.current) return;
           localStreamRef.current?.getAudioTracks().forEach((track) => {
             track.enabled = false;
           });
@@ -871,10 +872,6 @@ export function SocketProvider({ children }) {
           socket.emit('voice:mute', { channelId: channel.id, muted: true });
         }
       );
-
-      return () => {
-        stillHere = false;
-      };
     },
     [acquireLocalMedia, closeAllPeerConnections, stopLocalMedia, selectedAudioInput, endCall]
   );

@@ -42,7 +42,6 @@ export default function VoiceInboxPage() {
     try {
       const res = await api.get('/voice/inbox?limit=50');
       setItems(res.items || []);
-      notifyVoiceInboxChanged();
     } catch (err) {
       addToast(err.message || 'Could not load the voice inbox.', 'error');
     } finally {

@@ -31,7 +31,7 @@ exports.uploadFiles = asyncHandler(async (req, res) => {
 
   const created = await Attachment.insertMany(
     files.map((file) => {
-      const voice = wantsVoice && isAudioFile(file);
+      const voice = wantsVoice;
       return {
         filename: file.filename,
         originalName: file.originalname,

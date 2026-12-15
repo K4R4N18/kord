@@ -4,6 +4,7 @@ const Group = require('../models/Group');
 const Team = require('../models/Team');
 const Channel = require('../models/Channel');
 const asyncHandler = require('../utils/asyncHandler');
+const { canAccessTarget } = require('../services/permissions');
 
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 50;
@@ -82,13 +83,24 @@ exports.getVoiceInbox = asyncHandler(async (req, res) => {
     });
   });
 
-  // The query above is already scoped to this user's DMs, groups and channels,
-  // so a second per-target access check would only repeat the same lookups.
+  // Re-check access once per distinct target, even though the query is already scoped.
+  const accessCache = new Map();
+  const canReadTarget = async (targetType, targetId) => {
+    const key = `${targetType}:${targetId}`;
+    if (!accessCache.has(key)) {
+      accessCache.set(key, (await canAccessTarget(uid, targetType, targetId)).ok);
+    }
+    return accessCache.get(key);
+  };
+
   const items = [];
 
   for (const message of messages) {
     if (items.length >= limit) break;
-    const targetKey = `${message.targetType}:${message.targetId.toString()}`;
+    const targetId = message.targetId.toString();
+    const targetKey = `${message.targetType}:${targetId}`;
+
+    if (!(await canReadTarget(message.targetType, targetId))) continue;
 
     const attachment = findVoiceAttachment(message.attachments);
     if (!attachment) continue;
